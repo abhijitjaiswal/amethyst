@@ -295,6 +295,15 @@ def address_problem(addr: str) -> str:
     placeholderish = ("your address", "todo", "tbd", "xxx", "placeholder", "example")
     if any(w in a.lower() for w in placeholderish):
         return f"{a!r} looks like a placeholder"
+    # The strings icp/TEMPLATE.yaml actually ships. These are the placeholders
+    # most likely to reach a send, because they arrive already filled in and
+    # look like an address — "12 Some Road, City, PIN, Country" has a street
+    # number and passes every generic check above. Update this if the template
+    # changes its example.
+    shipped = ("some road", "city, pin", "your city", "123 main")
+    if any(w in a.lower() for w in shipped):
+        return (f"{a!r} is the example address from icp/TEMPLATE.yaml — "
+                "replace it with your real postal address")
     return ""
 
 

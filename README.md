@@ -124,57 +124,114 @@ execution rather than a convenience.
 
 ---
 
-## Targeting a new product or market
+## The ICP file — the only thing you configure
 
 The pipeline was written for one product in one market. Measuring afterwards
 showed the product-specific surface was six signal categories, 56 keywords,
 fifteen weights and a list of domains to skip — **vocabulary and numbers, no
-logic**. So it lives in a file.
+logic**. So all of it lives in one YAML file, and retargeting the tool at a
+completely different business is writing a new file, not editing code.
 
-```bash
-# 1. hand the brief to your agent
-claude                     # or cursor / codex
+One file drives all four stages:
 
-#    "Read prompts/make_icp.md.
-#     My product is: <what you sell, concretely>
-#     My customer is: <who, and which market>
-#     Write icp/<name>.yaml"
-
-# 2. READ what it writes — the queries decide everything downstream
-# 3. run it
-./.venv/bin/python -m src.main run --icp <name> --locale in --count 100
+```
+queries      →  discovery   what to search for
+relevance    →  discovery   cheap gate: skip a result before paying to crawl it
+disqualify   →  extraction  the wrong SHAPE of business, thrown out after reading
+signals      →  scoring     what earns points, and how many
+penalties    →  scoring     what loses them
+pitch        →  outreach    what the draft email says
+sender       →  outreach    who it is from, and the legal footer
 ```
 
-`icp/TEMPLATE.yaml` documents every field; `icp/travel-advisors.yaml` is a
-complete worked example. The CSV's boolean columns become *that* profile's
-signals — a dental ICP gets `implants`, not `honeymoon`.
-
 Each profile gets its own `cache-<name>/` and `output-<name>/`, so one run
-cannot overwrite another's verified work.
+cannot overwrite another's verified work. The CSV's boolean columns are *that
+profile's* signals — a dental ICP gets an `implants` column, not `honeymoon`.
 
-### What an ICP contains
+### Let an AI write it — that is what it is for
+
+You do not hand-write this file. Open your coding agent in the repo and give it
+the brief, filling in two blanks:
+
+```bash
+claude               # or cursor, codex, or any model with repo access
+
+  "Read prompts/make_icp.md and write icp/dental-practices.yaml.
+
+   My product is:  a ₹3,000/month recall-reminder tool for dental
+                   practices — texts patients when a check-up is due.
+   My customer is: independent dental practices, 1–5 dentists, in Texas."
+```
+
+`prompts/make_icp.md` is the actual brief: it tells the agent to read
+`TEMPLATE.yaml` for field meanings and `travel-advisors.yaml` for a worked
+example, and it carries the lessons that are expensive to relearn — that
+queries must be **what businesses call themselves, not what an analyst calls
+them** (an American "travel advisor" is an Indian "travel planner"), that a
+signal nobody writes on a page can never fire, and that a broad disqualifier
+does real damage: a bare `corporate travel` wrongly threw out 37 leisure
+agencies that merely listed it among a dozen services.
+
+### What the AI can write, and what only you can
+
+Roughly 90% of the file is market vocabulary an AI is genuinely good at. The
+rest is **facts about you that it must never invent** — the same
+no-fabrication rule that governs extraction, applied to the config:
+
+| | field | why |
+|---|---|---|
+| **AI writes** | `queries`, `relevance`, `exclude_domains`, `disqualify` | market vocabulary |
+| | `signals`, weights, `penalties`, `min_fit_score` | judgement about what indicates fit |
+| | `context_terms`, `small_business_terms`, `visual_terms` | more vocabulary |
+| | `pitch.what_it_is`, `why_they_care`, `offer` | drafts prose from your description — then you edit the voice |
+| **only you** | `sender.name`, `sender.company`, `sender.address` | your identity. Under CAN-SPAM the address is **legally load-bearing**; a guessed one is a false statement in a commercial email |
+| | `website`, `phone` | yours, and they appear in the signature |
+| | `pitch.product_name` | your brand, spelled your way |
+| | `compliance` | `can-spam` or `none` — a decision about your market, not a lookup |
+
+The template ships those with obvious placeholders (`Your Name`,
+`12 Some Road, City, PIN, Country`) precisely so an unfilled one is visible
+rather than plausible. **amethyst refuses to build an outreach file while a
+placeholder address is still in place**, so a forgotten field stops the run
+instead of reaching a stranger.
+
+Then do the two things the agent cannot:
+
+1. **Read the queries.** They decide everything downstream — a wrong query
+   means a hundred crawled sites that were never leads.
+2. **Run it and check ten rows against the real websites.** The first run of a
+   new ICP is where you find a keyword matching something you did not intend.
+   That is the run to inspect, not the tenth.
+
+```bash
+./.venv/bin/python -c "from src import icp; p=icp.load('icp/dental-practices.yaml'); print(p.name, len(p.queries), len(p.signals))"
+./.venv/bin/python -m src.main run --icp dental-practices --locale us --count 100
+```
+
+### The shape, abbreviated
 
 ```yaml
-name: dental-practices
-website: https://yourproduct.com
-phone: ""                          # optional, appears in the signature
-
-compliance: can-spam               # or "none" for non-US recipients
-sender:
+name: dental-practices               # also the cache/output folder name
+website: https://yourproduct.com     # ── yours ──
+phone: ""                            # optional, appears in the signature
+compliance: can-spam                 # or "none" for non-US recipients
+sender:                              # ── yours; CAN-SPAM needs a real address ──
   name: Your Name
   company: ""
   address: "12 Some Road, City, PIN, Country"
   unsubscribe: 'Reply "no thanks" and I will not write again.'
 
-relevance: [dental, orthodont, implant]      # cheap industry gate before crawling
-queries: ['"family dental practice" Texas']  # how they describe THEMSELVES
-exclude_domains: [yelp., facebook.]
-disqualify: ["we train dentists"]            # wrong SHAPE of business
+min_fit_score: 70                    # the bar. Raise it rather than pad the list.
+
+relevance: [dental, orthodont, implant]        # gate BEFORE crawling
+queries: ['"family dental practice" Texas']    # how they describe THEMSELVES
+exclude_domains: [yelp., facebook.]            # aggregators, never leads
+disqualify: ["we train dentists"]              # the wrong shape of business
 
 signals:
   implants:
     weight: 20
-    label: dental implants
+    label: dental implants                     # appears in the email hook
     keywords: [dental implant, all-on-4]
 
 penalties: {no_decision_maker: -10, no_contact: -10}
@@ -185,10 +242,17 @@ pitch:
     What it does, in one sentence.
   why_they_care: >
     The outcome for this kind of business.
-  hook_template: "you do {signal} for {context}"
+  hook_template: "you do {signal} for {context}"   # filled per lead
   offer: >
     Small, specific, easy to decline.
 ```
+
+`icp/TEMPLATE.yaml` documents every field with its reasoning;
+`icp/travel-advisors.yaml` and `icp/marketing-agencies.yaml` are two complete
+worked examples in unrelated industries.
+
+Your own profiles stay out of git — `.gitignore` tracks only the examples, so
+a new profile is private by default rather than private only if you remember.
 
 ---
 
@@ -223,10 +287,36 @@ export AMETHYST_MAIL_USER=you@yourdomain.com
 ./.venv/bin/python -m src.main drafts --icp <name> --limit 15
 ```
 
-IMAP `APPEND` into your Drafts folder. The host is resolved from your domain's
-MX record, the password is prompted for and never stored, and **the module
-cannot send — IMAP has no verb for it.** SMTP would let one command mail
-everybody, which is exactly the property not wanted.
+IMAP `APPEND` into your Drafts folder. The password is prompted for and never
+stored, and **the module cannot send — IMAP has no verb for it.** SMTP would
+let one command mail everybody, which is exactly the property not wanted.
+
+**Finding your IMAP host.** Three sources, most authoritative first, and the
+run prints which one answered:
+
+1. **An RFC 6186 SRV record** (`_imaps._tcp.<domain>`), where the domain owner
+   publishes host and port explicitly. Gmail, Fastmail, iCloud, Migadu and
+   Yandex all do. Nothing is inferred when this exists.
+2. **Your MX record**, matched against a table of published endpoints. MX names
+   who actually *holds* the mailbox, which the domain name cannot tell you — a
+   domain bought at one registrar and mailed through another resolves
+   correctly, and GoDaddy "Professional Email" resolves to Titan's resold
+   `secureserver.net` host rather than Titan's own.
+3. **`imap.<domain>` by convention** — printed as the guess it is.
+
+That covers the large providers and most business domains, **but not all of
+them.** A wrong host is worth naming precisely because of how it fails: nearly
+every server *accepts* the connection and rejects the **login**, so the error
+is indistinguishable from a bad password. If a login is refused and the run
+said `guessed from the domain name`, doubt the host first:
+
+```bash
+export AMETHYST_IMAP_HOST=imap.your-provider.com     # from their help pages
+export AMETHYST_IMAP_PORT=993                        # if not 993
+```
+
+Proton and Tutanota have no direct IMAP at all; amethyst says so and points at
+Proton Bridge or `--eml` rather than returning a host that cannot work.
 
 ```bash
 ./.venv/bin/python -m src.main drafts --icp <name> --eml --sender you@yours.com

@@ -41,38 +41,129 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from pathlib import Path
 
-# Titan's published endpoints. Overridable for any other IMAP host.
-IMAP_PORT = int(os.getenv("AMETHYST_IMAP_PORT", "993"))
+DEFAULT_IMAP_PORT = 993
+IMAP_PORT = int(os.getenv("AMETHYST_IMAP_PORT", DEFAULT_IMAP_PORT))
 
-# Titan is resold — GoDaddy's "Professional Email" is Titan on secureserver.net
-# hosts, reached through the same webmail. Both IMAP endpoints ACCEPT a
-# connection, so picking the wrong one fails at LOGIN with an authentication
-# error that reads exactly like a wrong password. The MX record says which
-# tenant actually holds the mailbox, so ask it rather than guess.
+# Picking the wrong IMAP host does not fail at connect — nearly every provider
+# ACCEPTS the TCP connection and then rejects LOGIN, with an error that reads
+# exactly like a wrong password. So the host is worth resolving properly rather
+# than guessing, and a guess is worth announcing as one.
+#
+# Three sources, most authoritative first.
+
+# 1. RFC 6186 SRV. The domain owner publishes host AND port explicitly; this is
+#    what mail clients use for autoconfiguration. Gmail, Fastmail, iCloud,
+#    Migadu and Yandex all publish it. Nothing to infer when it is there.
+SRV_RECORD = "_imaps._tcp.{domain}"
+
+# 2. The MX record, which names who actually holds the mailbox — the question
+#    that matters, and one the domain's own name cannot answer. A domain bought
+#    at one registrar and mailed through another resolves correctly here:
+#    hostinger.com's MX is Google's, so its mail is Gmail's IMAP.
+#
+#    The mapping is a convention, not a guarantee: MX names inbound SMTP, and a
+#    provider is free to serve IMAP anywhere. Every entry below is a published
+#    endpoint, not a pattern.
+#
+#    Titan is resold — GoDaddy "Professional Email" is Titan on secureserver.net
+#    hosts behind the same webmail — and the two endpoints are exactly the pair
+#    that produces the login-looks-like-a-bad-password failure above.
 HOST_BY_MX = (
     ("secureserver.net", "imap.secureserver.net"),
     ("titan.email", "imap.titan.email"),
     ("google", "imap.gmail.com"),
     ("outlook", "outlook.office365.com"),
-    ("zoho", "imap.zoho.com"),
+    ("zoho", "imap.zoho."),          # regional: .com / .eu / .in — refined below
+    ("messagingengine.com", "imap.fastmail.com"),
+    ("fastmail", "imap.fastmail.com"),
+    ("migadu", "imap.migadu.com"),
+    ("mailbox.org", "imap.mailbox.org"),
+    ("icloud.com", "imap.mail.me.com"),
+    ("me.com", "imap.mail.me.com"),
+    ("yandex", "imap.yandex.com"),
+    ("mail.ru", "imap.mail.ru"),
+    ("privateemail.com", "mail.privateemail.com"),   # Namecheap
+    ("emailsrvr.com", "secure.emailsrvr.com"),       # Rackspace
+    ("awsapps.com", "imap.mail.us-east-1.awsapps.com"),
+    ("hostinger", "imap.hostinger.com"),
+    ("one.com", "imap.one.com"),
+    ("ionos", "imap.ionos.com"),
+    ("bluehost", "mail.bluehost.com"),
+    ("dreamhost", "imap.dreamhost.com"),
+    ("pobox.com", "imap.fastmail.com"),
 )
 
+# Providers with no direct IMAP at all. Better to say so than to hand back a
+# host that will refuse the login for a reason the user cannot deduce.
+NO_DIRECT_IMAP = {
+    "protonmail.ch": "Proton requires Proton Mail Bridge running locally; "
+                     "point AMETHYST_IMAP_HOST at 127.0.0.1 and set "
+                     "AMETHYST_IMAP_PORT to the Bridge's port.",
+    "protonmail.com": "Proton requires Proton Mail Bridge (see above).",
+    "tutanota.de": "Tutanota has no IMAP. Use `drafts --eml` and import the files.",
+    "tuta.com": "Tutanota has no IMAP. Use `drafts --eml` and import the files.",
+}
 
-def imap_host_for(address: str) -> str:
-    """Resolve the right IMAP host from the address's domain, or fall back."""
-    if os.getenv("AMETHYST_IMAP_HOST"):
-        return os.environ["AMETHYST_IMAP_HOST"]
-    domain = address.split("@")[-1].strip().lower()
+
+class MailHostUnknown(RuntimeError):
+    """Raised rather than returning a host that is certain to reject the login."""
+
+
+def _dig(rrtype: str, name: str) -> str:
     try:
         import subprocess
-        mx = subprocess.run(["dig", "+short", "MX", domain], capture_output=True,
-                            text=True, timeout=8).stdout.lower()
+        return subprocess.run(["dig", "+short", rrtype, name], capture_output=True,
+                              text=True, timeout=8).stdout.strip().lower()
     except Exception:
-        mx = ""
+        return ""
+
+
+def imap_host_for(address: str, *, verbose: bool = True) -> tuple[str, int, str]:
+    """Resolve (host, port, how_we_know) for an address's domain.
+
+    Returns the provenance so the caller can tell the user whether the host was
+    published by the domain, inferred from its mail provider, or guessed — the
+    three cases have very different odds and the guess needs saying out loud.
+    """
+    if os.getenv("AMETHYST_IMAP_HOST"):
+        return (os.environ["AMETHYST_IMAP_HOST"],
+                int(os.getenv("AMETHYST_IMAP_PORT", DEFAULT_IMAP_PORT)),
+                "AMETHYST_IMAP_HOST")
+
+    domain = address.split("@")[-1].strip().lower()
+    port = int(os.getenv("AMETHYST_IMAP_PORT", DEFAULT_IMAP_PORT))
+
+    # 1. the domain's own answer
+    srv = _dig("SRV", SRV_RECORD.format(domain=domain))
+    if srv:
+        # "0 1 993 imap.fastmail.com."   — priority weight port target
+        parts = srv.splitlines()[0].split()
+        if len(parts) >= 4 and parts[3] not in (".", ""):
+            host = parts[3].rstrip(".")
+            if os.getenv("AMETHYST_IMAP_PORT") is None and parts[2].isdigit():
+                port = int(parts[2])
+            return host, port, "published by the domain (RFC 6186 SRV)"
+
+    # 2. who holds the mailbox
+    mx = _dig("MX", domain)
+    for needle, note in NO_DIRECT_IMAP.items():
+        if needle in mx:
+            raise MailHostUnknown(f"{domain} is hosted by a provider without direct IMAP.\n  {note}")
     for needle, host in HOST_BY_MX:
         if needle in mx:
-            return host
-    return "imap.titan.email"
+            if host == "imap.zoho.":            # keep Zoho's tenant region
+                tld = next((t for t in ("zoho.eu", "zoho.in", "zoho.com.au") if t in mx), "zoho.com")
+                host = "imap." + tld
+            return host, port, f"inferred from MX ({mx.split()[-1].rstrip('.') if mx else '?'})"
+
+    # 3. the convention, announced as the guess it is
+    host = f"imap.{domain}"
+    if verbose:
+        print(f"  ! no SRV record and an unrecognised mail provider for {domain}.")
+        print(f"    Trying {host} by convention — if the login is refused, the host")
+        print(f"    is the likely cause, not the password. Override with:")
+        print(f"      export AMETHYST_IMAP_HOST=imap.your-provider.com")
+    return host, port, "guessed from the domain name"
 
 
 IMAP_HOST = os.getenv("AMETHYST_IMAP_HOST", "")   # resolved per address at connect time
@@ -142,24 +233,33 @@ def create_drafts(rows: list[dict], sender_name: str = "", limit: int = 0,
         return MailerResult(created=0, skipped=len(rows), folder="(dry run)", errors=[])
 
     user, pw = _credentials()
-    host = imap_host_for(user)
-    print(f"  connecting to {host}:{IMAP_PORT}")
+    try:
+        host, port, how = imap_host_for(user)
+    except MailHostUnknown as e:
+        return MailerResult(0, len(rows), "", [str(e)])
+    print(f"  connecting to {host}:{port}  ({how})")
     errors: list[str] = []
     ctx = ssl.create_default_context()
     try:
-        imap = imaplib.IMAP4_SSL(host, IMAP_PORT, ssl_context=ctx)
+        imap = imaplib.IMAP4_SSL(host, port, ssl_context=ctx)
     except Exception as e:
-        return MailerResult(0, len(rows), "", [f"cannot reach {host}:{IMAP_PORT} — {e}"])
+        return MailerResult(0, len(rows), "", [f"cannot reach {host}:{port} — {e}"])
 
     try:
         imap.login(user, pw)
     except imaplib.IMAP4.error as e:
         # the server's own words; never the password, never a stack trace
+        hint = ("the host was guessed from the domain name and is the first thing "
+                "to doubt — a wrong host accepts the connection and refuses the "
+                "login exactly like a wrong password"
+                if how.startswith("guessed") else
+                "if the password is right the host may still be wrong — a mailbox "
+                "resold through another provider refuses the login the same way")
         return MailerResult(0, len(rows), "", [
-            f"login refused by {host}: {e}",
-            "if the password is right, the host may be wrong — a mailbox resold "
-            "through another provider accepts the connection and rejects the login. "
-            "Override with AMETHYST_IMAP_HOST=..."])
+            f"login refused by {host} ({how}): {e}",
+            hint,
+            "find your provider's IMAP host in its help pages, then: "
+            "export AMETHYST_IMAP_HOST=..."])
     finally:
         del pw
 
