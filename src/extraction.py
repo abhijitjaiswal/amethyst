@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 from .config import (DESTINATION_SIGNALS, DISQUALIFYING_TEXT, LLM_API_KEY,
                      LLM_MODEL, SMALL_BUSINESS_SIGNALS, SPECIALTY_SIGNALS,
                      VISUAL_STORYTELLING_SIGNALS)
-from .locales import get as get_locale
+from .locales import country_evidence, get as get_locale
 from .research import SiteResearch
 
 log = logging.getLogger("extraction")
@@ -107,14 +107,18 @@ def _visual_terms() -> list:
     return ICP_ACTIVE.visual_terms if ICP_ACTIVE else VISUAL_STORYTELLING_SIGNALS
 
 
+ACTIVE_LOCALE = get_locale("us")            # rebound by set_locale()
+
+
 def set_locale(code: str) -> None:
     """Point the locale-specific patterns at a market. Called once at startup;
     everything downstream keeps working on Facts and never learns the code."""
-    global ADDRESS_RE, PHONE_RE_ACTIVE, COUNTRY
+    global ADDRESS_RE, PHONE_RE_ACTIVE, COUNTRY, ACTIVE_LOCALE
     loc = get_locale(code)
     ADDRESS_RE = _address_re(loc.regions)
     PHONE_RE_ACTIVE = re.compile(loc.phone_pattern)
     COUNTRY = loc.country
+    ACTIVE_LOCALE = loc
 
 STREET_WORDS = {"floor", "fl", "suite", "ste", "unit", "apt", "street", "st",
                 "avenue", "ave", "road", "rd", "drive", "dr", "boulevard",
@@ -240,9 +244,56 @@ JUNK_EMAIL_HINTS = ("example.com", "sentry.io", "wixpress", "squarespace", "goda
 # Real addresses that are the wrong door for this conversation. Kept only when
 # a business publishes nothing else — careers@ reaches a recruiter, not the
 # owner who would decide to hand clients a video.
-WRONG_DOOR = ("careers@", "jobs@", "hr@", "recruit", "support@", "help@",
-              "billing@", "accounts@", "no-reply@", "noreply@", "webmaster@",
-              "postmaster@", "abuse@", "privacy@", "legal@")
+#
+# THE ONE DEFINITION. scoring.py and outreach.py both import `is_wrong_door`
+# from here; a second copy lived in outreach.py, drifted from this one, and
+# the two disagreed on the case that mattered.
+#
+# Matched on the LOCAL PART BY TOKEN, not by substring, which is the lesson.
+# An anchored substring like "careers@" does not match `careers.mumbai@` — the
+# exact address that let the best-scoring lead on a run hold a perfect contact
+# score while being uncontactable. Splitting the local part on . - _ + catches
+# the departmental variants, while staying narrower than a bare "careers"
+# substring, which would also match `careers-in-focus@` — a recruitment
+# consultancy's front door, not its wrong one.
+WRONG_DOOR_TOKENS = frozenset({
+    "career", "careers", "job", "jobs", "hiring", "recruit", "recruitment",
+    "recruiting", "hr", "apply", "application", "applications",
+    "internship", "internships", "intern", "interns", "cv", "resume",
+    "support", "help", "helpdesk", "billing", "invoice", "invoices",
+    "accounts", "accounting", "payments",
+    "noreply", "no-reply", "donotreply", "postmaster", "mailer-daemon",
+    "abuse", "webmaster", "hostmaster", "privacy", "legal", "compliance",
+    "unsubscribe", "bounce", "bounces",
+})
+
+# Kept for any coarse text scan; is_wrong_door is the real test.
+WRONG_DOOR = tuple(sorted(WRONG_DOOR_TOKENS))
+
+_LOCAL_SPLIT = re.compile(r"[.\-_+]+")
+
+
+def is_wrong_door(email: str) -> bool:
+    """True if this address is a department that will never read a pitch.
+
+    Deliberately conservative about the FRONT door: info@, hello@, contact@ and
+    sales@ are exactly who cold outreach should reach, so they are absent here.
+    """
+    e = (email or "").strip().lower()
+    if "@" not in e:
+        return False
+    local = e.split("@", 1)[0]
+    # The whole local part as well as its tokens: splitting on "-" turns
+    # "no-reply" into {no, reply} and neither piece is a marker on its own.
+    if local in WRONG_DOOR_TOKENS:
+        return True
+    tokens = {t for t in _LOCAL_SPLIT.split(local) if t}
+    if tokens & WRONG_DOOR_TOKENS:
+        return True
+    # "recruitment2024", "careers2". Restricted to stems that are never the
+    # start of a legitimate front-door mailbox.
+    return any(t.startswith(("recruit", "career", "internship", "noreply", "donotreply"))
+               for t in tokens)
 
 
 @dataclass
@@ -272,6 +323,7 @@ class Facts:
     source_urls: list[str] = field(default_factory=list)
     evidence: dict[str, str] = field(default_factory=dict)   # field -> URL it came from
     text_len: int = 0
+    country_evidence: list[str] = field(default_factory=list)
     backend: str = ""
 
 
@@ -431,7 +483,7 @@ def _pick_email(cands: list[str], domain: str) -> str:
         if domain.count(".") >= 1 else []
     pool = own or good
     generic = ("info@", "hello@", "contact@", "travel@", "bookings@", "inquiries@")
-    wrong = [e for e in pool if any(w in e.lower() for w in WRONG_DOOR)]
+    wrong = [e for e in pool if is_wrong_door(e)]
     right = [e for e in pool if e not in wrong]
     pool = right or wrong                      # a wrong door beats no door
     named = [e for e in pool if not e.lower().startswith(generic)]
@@ -553,6 +605,9 @@ class HeuristicBackend:
         all_text = " ".join(t for _, t in blobs)
         low = all_text.lower()
         f.text_len = len(all_text)
+        # Does anything here say the business is in the market we searched?
+        # Recorded rather than judged: scoring decides what a blank means.
+        f.country_evidence = country_evidence(ACTIVE_LOCALE, site.domain, low)
 
         # contact -------------------------------------------------------
         if emails:
@@ -660,6 +715,17 @@ class HeuristicBackend:
         raw_html = " ".join(p.html for p in site.pages)
         f.visual_storytelling = any(s in raw_html for s in _visual_terms())
         f.disqualifiers = [d for d in _disqualifiers() if _phrase_in(d, low)]
+
+        # The strongest in-market evidence is what the locale-bound parsers
+        # already found: ADDRESS_RE only matches this locale's regions, and
+        # PHONE_RE_ACTIVE only this locale's number plan. A matched state or a
+        # matched phone is therefore in-market evidence for free, and it is
+        # what carries the US — whose text markers are deliberately thin,
+        # because "USA" on a page is as weak a signal as "India" was.
+        if f.state:
+            f.country_evidence.append(f"address:{f.state}")
+        if f.business_phone:
+            f.country_evidence.append("local phone")
         return f
 
 

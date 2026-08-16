@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .extraction import Facts
+from .extraction import Facts, is_wrong_door
 from .icp import ICP
 
 # The active profile. Set once at startup by main.py; None keeps the original
@@ -121,9 +121,16 @@ def score(f: Facts, page_text_lower: str = "") -> Score:
 
     if not f.decision_maker_name:
         total += PENALTIES["no_decision_maker"]; neg.append("no_decision_maker")
-    has_contact = bool(f.business_email or f.business_phone or f.company_linkedin)
+    # A careers@ inbox is deliverable but is not a way to reach this business
+    # about buying something, so it must not satisfy "has a contact". Counting
+    # it let one agency hold a perfect 100 on `careers.mumbai@` — top of the
+    # list, and unreachable. Score what the address can actually do.
+    reachable_email = bool(f.business_email) and not is_wrong_door(f.business_email)
+    has_contact = bool(reachable_email or f.business_phone or f.company_linkedin)
     if not has_contact:
         total += PENALTIES["no_contact"]; neg.append("no_public_contact")
+    if f.business_email and not reachable_email:
+        neg.append("only_wrong_door_email")
 
     # Judgement, not arithmetic ------------------------------------------
     # Too little text to have learned anything. Do not let a thin page score
@@ -134,6 +141,18 @@ def score(f: Facts, page_text_lower: str = "") -> Score:
     # Unreachable in any form is not a lead.
     if not has_contact and not f.decision_maker_name:
         total = min(total, 55)
+
+    # In the market we actually searched? The queries name a country, but a
+    # query is not evidence — "destination wedding planner India" matches a
+    # London agency that sells India as a destination, and three of those
+    # reached a qualified list at full score because nothing ever asked.
+    #
+    # A CAP, not an exclusion: a genuinely local firm can publish a bare site
+    # with no address, no ccTLD and no city, and that is an unknown rather than
+    # a foreign business. The cap puts it below the bar without deleting it, so
+    # it lands in the reviewable band instead of vanishing.
+    if not f.country_evidence:
+        total = min(total, 60); neg.append("no_in_market_evidence")
 
     total = max(0, min(100, total))
     return Score(total, reason(f, pos, neg), pos, neg)

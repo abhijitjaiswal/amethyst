@@ -35,6 +35,15 @@ The cost is real and worth stating. Facts that appear only in an image, a PDF,
 or a JavaScript-rendered widget are missed, and blanks are common — a lead with
 no published email stays a lead with no email rather than a plausible guess.
 
+**One exception, stated plainly because the guarantee above is the reason to
+use this.** An optional LLM extraction backend exists in `src/extraction.py`,
+selectable with `AMETHYST_EXTRACTION=scrapegraphai` and an `OPENAI_API_KEY`.
+It is **off by default and unused by every documented command.** Turning it on
+trades the no-fabrication property away: a model reads the page, so an invented
+value becomes possible. Fields it produces are tagged `(llm)` in the evidence
+column so they are separable after the fact — but the headline guarantee is
+"parsers only", and that sentence is true only while this stays off.
+
 ### So where does the intelligence go?
 
 **You are the model, working with a coding agent in your terminal** — Claude
@@ -75,7 +84,7 @@ from undone.
 ### Install
 
 ```bash
-git clone git@github.com:abhijitjaiswal/amethyst.git
+git clone https://github.com/abhijitjaiswal/amethyst.git
 cd amethyst
 
 python3 -m venv .venv
@@ -85,11 +94,16 @@ python3 -m venv .venv
 That is the whole install. No API keys, no `.env` required, no services to
 provision.
 
-> The heaviest dependency is `scrapegraphai`, which brings the LangChain stack
-> with it (~440 MB). amethyst uses its bundled `ddgs` search client and document
-> loaders; its LLM graph pipelines are wired as an optional extraction backend
-> but unused by default, for the reason above. Dropping it in favour of
-> `ddgs` + `httpx` + `beautifulsoup4` alone takes the install to roughly 40 MB.
+> **`requirements.txt` is the ~40 MB core** — `ddgs`, `httpx`, `beautifulsoup4`,
+> `pyyaml` — which is everything the default pipeline runs on.
+>
+> ```bash
+> ./.venv/bin/pip install -r requirements-llm.txt   # only if you want the LLM backend
+> ```
+>
+> That pulls `scrapegraphai` and the LangChain stack (~440 MB) for a backend
+> that is off by default. It was a hard requirement until a reviewer pointed
+> out that a default-unused dependency was 90% of the install.
 
 ### First run
 
@@ -107,6 +121,16 @@ Results land in `output-travel-advisors/`:
 | `leads.csv` | the list — see `samples/leads.sample.csv` for the shape |
 | `top_leads.md` | the readable one; **start here** |
 | `research_summary.md` | counts, distributions, rejection reasons, limitations |
+| `manual_approach.csv` | **qualified leads this tool must not email** — see below |
+
+`manual_approach.csv` is the one worth explaining. A business can clear the
+score bar and still publish only a `careers@` inbox, or no address at all.
+Drafting to a careers inbox is worse than not writing, but *discarding* the
+lead is worse still: one agency scored 100, published only
+`careers.mumbai@`, and silently disappeared from every output, so nobody knew
+to look it up. It now lands here with its phone, LinkedIn and website, and the
+run logs a `ROUTED` line. The file is deleted rather than written empty — a
+stale one claiming outstanding work is worse than none.
 
 ### The UI
 
@@ -359,6 +383,15 @@ engine indexes.
 
 **Does not:** enterprise, where the site says nothing extractable and the buyer
 is not on the About page. Nor anywhere the customer cannot be found by search.
+
+**Locale is checked, not assumed.** A query naming a country is not evidence
+of one — "destination wedding planner India" matches a London agency selling
+India as a destination, and three of those reached a qualified list at full
+score before anything asked where they were. Each lead now records what said
+it is in-market (a ccTLD, a GSTIN, a metro in the footer) in the
+`in_market_evidence` column; a blank caps the score at 60. A **cap, not an
+exclusion** — a real local firm with a bare website is an unknown, not a
+foreign business, so it drops into the reviewable band instead of vanishing.
 
 Person extraction needs a name next to a role word, or in a heading; a team
 presented only as photographs yields nobody. And DuckDuckGo is the weak link at

@@ -30,7 +30,8 @@ COLUMNS = [
     "specialties", "destinations",
     "honeymoon", "destination_weddings", "luxury_travel", "group_travel",
     "custom_itineraries", "adventure_travel",
-    "fit_score", "fit_reason", "source_urls", "research_date", "status",
+    "fit_score", "fit_reason", "in_market_evidence",
+    "source_urls", "research_date", "status",
 ]
 
 BOOL_COLS = ["honeymoon", "destination_weddings", "luxury_travel",

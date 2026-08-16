@@ -1,0 +1,8 @@
+# OPTIONAL. Only needed for AMETHYST_EXTRACTION=scrapegraphai, which is off by
+# default and trades away the no-fabrication guarantee (see README).
+#
+# ~440 MB: scrapegraphai brings the whole LangChain stack. It was a hard
+# requirement until a review pointed out that a default-unused backend was 90%
+# of the install.
+-r requirements.txt
+scrapegraphai==2.1.6

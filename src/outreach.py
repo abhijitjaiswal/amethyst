@@ -25,12 +25,16 @@ while they are unset.
 from __future__ import annotations
 
 import csv
+import logging
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from .config import OUTPUT
+from .extraction import is_wrong_door
+
+log = logging.getLogger(__name__)
 
 # The ACTIVE profile. Without one this module used to emit skymi copy whatever
 # ICP had been discovered against — 40 agency leads were drafted a travel-video
@@ -312,28 +316,67 @@ def _esc(s: str) -> str:
 
 
 def build(leads_csv: Path, limit: int = 0, min_score: int = 70) -> list[Draft]:
+    """Split qualifying leads into drafts and a manual-approach list.
+
+    A lead that clears the score bar but publishes only a wrong-door address is
+    NOT a rejection — it is a good business whose front door this tool cannot
+    find. Dropping it with a bare `continue` deleted exactly the leads most
+    worth a human's time: one agency scored 100 and vanished from every output,
+    so nobody knew to look it up. Routing beats discarding.
+    """
     drafts: list[Draft] = []
-    WRONG_DOOR = ("careers", "jobs@", "hr@", "recruit", "apply@", "internship")
+    routed: list[dict] = []
     for row in csv.DictReader(leads_csv.open()):
-        if not row.get("business_email"):
-            continue                                  # no address is not a failure, just not sendable
-        # A careers inbox is a real address that will never route a sales
-        # pitch. Schbang scored 100 on careers.mumbai@ — the best lead on the
-        # list, and drafting to it would have been worse than not writing.
-        if any(w in row["business_email"].lower() for w in WRONG_DOOR):
-            continue
         if int(row.get("fit_score", 0)) < min_score:
+            continue
+        email = (row.get("business_email") or "").strip()
+        if not email or is_wrong_door(email):
+            # Qualified, but not sendable by this tool. Say so out loud.
+            reason = ("only a careers/department inbox published"
+                      if email else "no public email address")
+            log.info("ROUTED to manual approach: %s (%s) — %s",
+                     row.get("company_name", "?"), row.get("fit_score", "?"), reason)
+            routed.append({
+                "company": row.get("company_name", ""),
+                "fit_score": row.get("fit_score", ""),
+                "reason": reason,
+                "found_email": email,
+                "phone": row.get("business_phone", ""),
+                "linkedin": row.get("company_linkedin", ""),
+                "website": row.get("website", ""),
+                "decision_maker": row.get("decision_maker_name", ""),
+            })
             continue
         text, html = body_for(row)
         drafts.append(Draft(
-            to=row["business_email"].strip(),
+            to=email,
             company=row.get("company_name", ""),
             first_name=_first_name(row.get("decision_maker_name", "")),
             subject=subject_for(row),
             body_text=text, body_html=html,
             fit_score=int(row.get("fit_score", 0))))
+    _write_manual_approach(routed)
     drafts.sort(key=lambda d: -d.fit_score)
     return drafts[:limit] if limit else drafts
+
+
+def _write_manual_approach(rows: list[dict]) -> Path | None:
+    """Leads worth contacting that this tool must not draft to.
+
+    Written even when empty is NOT the behaviour: a stale file from a previous
+    run claiming work is outstanding is worse than no file. Removed instead.
+    """
+    out = OUTPUT / "manual_approach.csv"
+    if not rows:
+        out.unlink(missing_ok=True)
+        return None
+    rows.sort(key=lambda r: -int(r.get("fit_score") or 0))
+    with out.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    log.info("%d qualified lead(s) need a manual approach → %s", len(rows), out)
+    return out
 
 
 REVIEW_MARKER = "[POSTAL ADDRESS NOT SET — THIS FILE IS NOT SENDABLE]"

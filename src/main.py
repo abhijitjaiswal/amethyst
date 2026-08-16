@@ -314,6 +314,9 @@ def _row(f: Facts, s: scoring.Score) -> dict:
         **{k: f.flags.get(k, False) for k in _signal_keys()},
         "fit_score": s.fit_score,
         "fit_reason": s.fit_reason,
+        # What said this business is in the market we searched. Blank is the
+        # interesting value: it caps the score, so the reason must be visible.
+        "in_market_evidence": ";".join(f.country_evidence),
         "source_urls": ";".join(f.source_urls[:6]),
         "research_date": dt.date.today().isoformat(),
         "status": "NEW",
