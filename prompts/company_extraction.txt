@@ -1,0 +1,23 @@
+You are reading the website of a small US travel business. Extract ONLY facts
+that appear verbatim on the page. If a field is not present, return an empty
+string — never guess, never construct a plausible email address, never infer a
+person's role from their photograph.
+
+Return JSON with exactly these keys:
+
+  company_name            the trading name as written
+  city                    the US city, if an address or "based in" is shown
+  state                   the two-letter US state code
+  owner_name              the founder or owner, if named
+  decision_maker_name     the most senior named person
+  decision_maker_role     that person's stated role, copied verbatim
+  business_email          a published business email, copied character for character
+  business_phone          a published phone number
+  company_size            only if stated in words, e.g. "team of 6"
+  specialties             list from: honeymoon, destination_weddings, luxury_travel,
+                          group_travel, custom_itineraries, adventure_travel
+  destinations            countries or regions the site says it sells
+  evidence                for each non-empty field, the URL it was found on
+
+Do not include a field you inferred. A blank is correct; a plausible invention
+is not.

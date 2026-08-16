@@ -1,0 +1,173 @@
+# ICP — Ideal Customer Profile
+#
+# Copy this file, fill it in, and the whole pipeline retargets:
+#
+#     python -m src.main run --icp icp/your-file.yaml --locale us
+#
+# You can fill it in by hand, or hand this file plus prompts/make_icp.md to a
+# coding agent (Claude Code, Cursor, Codex) and let it draft one. There is no
+# model API in this tool — the agent IS the model, working alongside you.
+#
+# Two things decide whether a lead list is any good, and they are both here:
+# whether the QUERIES find the right businesses, and whether the SIGNALS can
+# tell a good one from a bad one. Everything else is trimming.
+
+# ---------------------------------------------------------------- identity
+name: your-icp-name                 # also the output folder name
+product: >
+  One or two sentences on what you sell and to whom. This is not marketing
+  copy; it is what a scoring pass and an email draft are both derived from,
+  so say what the thing DOES.
+
+# Your own site. Linked on the product name in the HTML email, and shown under
+# your signature in both the HTML and plain-text parts. Without it the draft
+# signs off with no domain at all, which reads as anonymous to a stranger.
+website: https://yourproduct.com
+
+# Optional. A founder's direct line reads as accountable rather than as a
+# campaign — but it is a real number going to strangers, so it is opt-in and
+# omitted entirely when blank.
+phone: ""            # e.g. "+91 98765 43210"
+
+# ---------------------------------------------------------------- who signs it
+# The identity on every drafted email. Lives here rather than in environment
+# variables because a profile is a product, and who signs its mail is part of
+# that — otherwise every ICP shares one signature.
+#
+# address and unsubscribe are REQUIRED before any outreach file is written:
+# US commercial email must carry a real postal address and a working opt-out.
+# The address is validated for shape — a city and country is rejected, because
+# "Bengaluru, India" is not somewhere post arrives.
+# CAN-SPAM follows the RECIPIENT, not the sender: a campaign to US businesses
+# must carry a postal address and an opt-out, one to Indian businesses need not
+# carry the address. Set "none" only when your recipients are outside the US.
+#   can-spam   (default) address required
+#   none                 address optional, and NOT validated — whatever you put
+#                        there is an identity line, not a legal postal claim
+# The opt-out line is required either way. That is a deliberate choice, not a
+# legal reading: a cold email with no way to say "stop" earns complaints, and
+# complaints are what get a sending domain blocked.
+compliance: can-spam
+
+sender:
+  name: Your Name
+  company: ""                     # optional legal/company name above the address
+  address: "12 Some Road, City, PIN, Country"
+  unsubscribe: 'Reply "no thanks" and I will not write again.'
+
+
+min_fit_score: 70                   # the bar. Raise it rather than pad the list.
+
+# ---------------------------------------------------------------- who
+# RELEVANCE: cheap words that mean "this is the right industry at all".
+# Checked against the domain, search title and snippet BEFORE anything is
+# crawled, so it costs nothing and saves fetching a political blog because it
+# ranked for your query. Be generous — a false negative here loses a lead.
+relevance:
+  - # e.g. dentist, dental, orthodont, implant, hygienist
+
+# QUERIES: how the business describes ITSELF, not how you describe it.
+# This is the single highest-leverage field in the file. Write the phrases
+# these businesses put on their own homepage. Include the market in the string.
+#
+# Three kinds are worth having:
+#   exact self-description   '"family dental practice" Texas'
+#   the long tail            '"we accept new patients" dentist Austin'
+#   city sweeps              '"orthodontist" Bengaluru OR Bangalore'
+#
+# Twenty queries is a reasonable number. Fewer and you get one search engine's
+# opinion; many more and you are mostly re-finding the same domains.
+queries:
+  - # '"..." <market>'
+
+# EXCLUDE_DOMAINS: substrings. Aggregators, directories, marketplaces and the
+# giants of the category — they rank for every query and are never leads.
+# Also exclude the review sites and social networks you will otherwise collect
+# hundreds of.
+exclude_domains:
+  - yelp.
+  - facebook.
+  - instagram.
+  - linkedin.
+  - indeed.
+  - # ...and the marketplaces specific to your category
+
+# DISQUALIFY: phrases on a page meaning this is the wrong SHAPE of business,
+# even though the industry is right. Be specific — a broad phrase does real
+# damage. "corporate travel" disqualified 37 leisure agencies that merely
+# listed corporate among a dozen services; "corporate travel agency" is the
+# phrase that actually identifies the wrong business.
+disqualify:
+  - # e.g. "franchise opportunities", "we train dentists"
+
+# ---------------------------------------------------------------- what's good
+# SIGNALS: what the business sells, and what each is worth.
+#
+# Each becomes a TRUE/FALSE column in leads.csv and contributes its weight to
+# the fit score. Weights are relative — the scale ends up roughly 0-100 if the
+# positives sum near 100.
+#
+# Strength is measured automatically: a DEDICATED page (the keyword appears in
+# the URL) or 3+ mentions counts full weight; a single passing mention counts
+# half. So list keywords that would appear on a page ABOUT that service.
+signals:
+  primary_service:
+    weight: 20
+    label: cosmetic dentistry          # phrasing used in fit_reason and the email
+    keywords:
+      - # veneers, whitening, smile makeover
+  secondary_service:
+    weight: 15
+    label: implants
+    keywords:
+      - # dental implant, all-on-4
+
+# PENALTIES: what makes a lead worse. All negative.
+# The last two are generic and worth keeping in every ICP — an unreachable
+# lead is not a lead however good the fit.
+penalties:
+  wrong_segment: -20
+  large_enterprise: -15
+  no_decision_maker: -10
+  no_contact: -10
+
+# ---------------------------------------------------------------- colour
+# CONTEXT_TERMS: a second vocabulary worth recording per lead but not scoring
+# heavily — the travel ICP uses destinations. Whatever your customers list as
+# their coverage, specialisms or brands carried. Becomes a CSV column and, more
+# usefully, the specific detail an outreach line can quote back at them.
+context_label: specialisms
+context_terms:
+  - #
+
+# SMALL_BUSINESS_TERMS: how an owner-operated firm gives itself away.
+# Mostly universal; adjust for your market's phrasing.
+small_business_terms:
+  - family-owned
+  - independent
+  - our small team
+  - i founded
+
+# VISUAL_TERMS: evidence they already invest in showing their work. Matched
+# against raw HTML, so social embeds count.
+visual_terms:
+  - instagram.com/
+  - gallery
+  - before and after
+
+# ---------------------------------------------------------------- why they buy
+# PITCH: feeds both fit_reason in the CSV and the outreach draft. Write it as
+# though explaining to a colleague why THIS kind of business would care.
+pitch:
+  product_name: YourProduct        # the brand, as you would write it in a sentence.
+                                   # Without this the drafter falls back to the file
+                                   # name and writes "I built your-icp-name".
+  subject_template: "..."          # optional; {signal} and {context} are filled per lead
+  what_it_is: >
+    What your product does, in one sentence, in plain words.
+  why_they_care: >
+    Why this specific kind of business benefits — the outcome, not the feature.
+  hook_template: "you {signal} {context}"   # {signal} and {context} are filled per lead
+  offer: >
+    The ask. Make it small and easy to decline; a cold email that demands a
+    meeting gets deleted, one that offers something free and specific gets read.

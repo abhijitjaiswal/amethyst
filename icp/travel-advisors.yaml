@@ -1,0 +1,337 @@
+name: travel-advisors
+product: skymi — turns a trip's itinerary and the client's own photos into a short cinematic
+  journey video the business can give away as a post-trip keepsake
+website: https://skymi.app
+min_fit_score: 70
+relevance:
+- travel
+- trip
+- tour
+- voyage
+- journey
+- vacation
+- holiday
+- getaway
+- honeymoon
+- wedding
+- safari
+- cruise
+- itinerar
+- destination
+- adventure
+- explore
+- wander
+- roam
+- passport
+- escape
+- excursion
+- jetset
+- globe
+- nomad
+- sojourn
+queries:
+- '"boutique travel agency" USA'
+- '"boutique travel advisor" USA'
+- '"independent travel advisor" USA'
+- '"honeymoon travel advisor" USA'
+- '"honeymoon travel agency" USA'
+- '"luxury travel advisor" USA'
+- '"luxury travel agency" USA'
+- '"destination wedding travel advisor" USA'
+- '"destination wedding travel agency" USA'
+- '"custom travel advisor" USA'
+- '"bespoke travel advisor" USA'
+- '"custom itinerary travel agency" USA'
+- '"boutique group travel" USA'
+- '"adventure travel advisor" USA'
+- '"travel advisor" "honeymoon" "destination wedding" -site:instagram.com'
+- '"bespoke itineraries" "travel" "our clients" USA'
+- '"we plan" "custom itineraries" travel agency United States'
+- '"romance travel" specialist agency USA'
+- '"small group travel" "curated" agency USA'
+- '"private guided" "custom travel" agency USA'
+exclude_domains:
+- aa.com
+- aaa.com
+- aarp
+- accor
+- afar.com
+- agoda
+- airbnb
+- alaskaair
+- amextravel
+- angi.
+- asta.org
+- avoyanetwork
+- bbb.org
+- bcdtravel
+- birdeye
+- blogspot.
+- booking.com
+- carlsonwagonlit
+- chamberofcommerce
+- civitatis
+- cntraveler
+- concur
+- costco.com
+- cwtsato
+- delta.com
+- edu
+- egencia
+- ensembletravel
+- eventbrite
+- expedia
+- facebook.
+- fodors
+- frommers
+- getyourguide
+- glassdoor.
+- gov
+- hilton
+- hotels.com
+- hyatt
+- ihg
+- indeed.
+- instagram.
+- internova
+- jetblue
+- kayak
+- klook
+- linkedin.
+- lonelyplanet
+- manta.com
+- marriott
+- medium.com
+- meetup.
+- navan
+- nomadicmatt
+- orbitz
+- pinterest.
+- priceline
+- quora.
+- reddit.
+- signaturetravelnetwork
+- southwest
+- substack.com
+- thepointsguy
+- thumbtack
+- tiktok.
+- travelandleisure
+- traveldocs
+- travelleaders.com
+- traveller-made
+- travelocity
+- tripadvisor
+- tripsavvy
+- trivago
+- twitter.
+- united.com
+- viator
+- virtuoso.com
+- vrbo
+- wikipedia.
+- wordpress.com
+- wyndham
+- x.com
+- yellowpages
+- yelp.
+- youtube.
+- ziprecruiter
+disqualify:
+- corporate travel agency
+- corporate travel management
+- business travel agency
+- business travel management
+- corporate travel program
+- managed travel program
+- duty of care
+- travel risk management
+- expense management
+- gds
+- consolidator
+- air ticketing only
+- visa services only
+- we are hiring travel agents
+- become a travel agent
+- travel agent training
+- host agency
+signals:
+  honeymoon:
+    weight: 20
+    label: honeymoons
+    keywords:
+    - honeymoon
+    - honeymoons
+    - romantic getaway
+    - romance travel
+    - anniversary trip
+    - babymoon
+    - minimoon
+  destination_weddings:
+    weight: 20
+    label: destination weddings
+    keywords:
+    - destination wedding
+    - destination weddings
+    - wedding abroad
+    - elopement
+    - elopements
+    - wedding group travel
+    - vow renewal
+  luxury_travel:
+    weight: 15
+    label: luxury travel
+    keywords:
+    - luxury travel
+    - luxury vacations
+    - five-star
+    - 5-star
+    - virtuoso
+    - four seasons preferred
+    - belmond
+    - 'aman '
+    - first class
+    - villa rental
+    - private jet
+    - ultra-luxury
+  group_travel:
+    weight: 10
+    label: group travel
+    keywords:
+    - group travel
+    - small group
+    - group tours
+    - girls trip
+    - family reunion
+    - multi-generational
+    - multigenerational
+    - incentive travel
+    - group departures
+  custom_itineraries:
+    weight: 15
+    label: custom itineraries
+    keywords:
+    - custom itinerar
+    - bespoke itinerar
+    - tailor-made
+    - tailormade
+    - customized itinerar
+    - personalized itinerar
+    - hand-crafted
+    - handcrafted itinerar
+    - designed for you
+    - trip design
+  adventure_travel:
+    weight: 10
+    label: adventure and experiential trips
+    keywords:
+    - adventure travel
+    - safari
+    - trekking
+    - expedition
+    - experiential travel
+    - off the beaten
+    - hiking trip
+    - diving
+    - galapagos
+    - patagonia
+    - kilimanjaro
+penalties:
+  flights_only: -20
+  corporate_only: -20
+  large_enterprise: -15
+  no_personalisation: -10
+  no_decision_maker: -10
+  no_contact: -10
+context_label: destinations
+context_terms:
+- italy
+- greece
+- france
+- spain
+- portugal
+- iceland
+- ireland
+- scotland
+- croatia
+- switzerland
+- norway
+- japan
+- thailand
+- vietnam
+- bali
+- indonesia
+- india
+- maldives
+- sri lanka
+- dubai
+- morocco
+- egypt
+- jordan
+- israel
+- kenya
+- tanzania
+- south africa
+- botswana
+- namibia
+- costa rica
+- mexico
+- belize
+- peru
+- argentina
+- chile
+- brazil
+- galapagos
+- patagonia
+- ecuador
+- colombia
+- australia
+- new zealand
+- fiji
+- tahiti
+- bora bora
+- caribbean
+- st. lucia
+- turks and caicos
+- jamaica
+- bahamas
+- hawaii
+- alaska
+- antarctica
+- europe
+- africa
+- asia
+small_business_terms:
+- family-owned
+- family owned
+- woman-owned
+- women-owned
+- independent agency
+- boutique agency
+- small team
+- i started
+- i founded
+- my passion
+- our small team
+- solo advisor
+- one-woman
+- one-man
+visual_terms:
+- instagram.com/
+- our gallery
+- photo gallery
+- trip photos
+- client photos
+- travel diaries
+- trip journal
+- our blog
+- youtube.com/
+- vimeo.com/
+pitch:
+  what_it_is: 'turns a trip''s itinerary and the client''s own photos into a short video:
+    their route drawn across a map, their photographs pinned where they were taken'
+  why_they_care: trips people already photograph heavily, where a finished journey video is
+    a keepsake the client keeps and shows other people
+  hook_template: you plan {signal} to {context}
+  offer: If it looks useful I'll make one from a real itinerary of yours, free, so you can
+    see it with your own trip in it. If not, no reply needed.

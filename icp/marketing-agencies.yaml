@@ -1,0 +1,264 @@
+name: marketing-agencies
+product: EXAMPLE — a research tool sold to marketing agencies. Replace this with what you
+  actually sell; it is what the scoring pass and the email draft are both derived from.
+website: https://example.test
+phone: ''
+compliance: none
+sender:
+  name: Your Name
+  company: ''
+  address: ''
+  unsubscribe: Reply "no thanks" and I will not write again.
+min_fit_score: 70
+relevance:
+- marketing
+- agency
+- brand
+- advertis
+- media
+- campaign
+- creative
+- digital
+- insight
+- consumer
+- strategy
+- performance
+- communicat
+- growth
+- d2c
+- fmcg
+queries:
+- '"brand strategy agency" Mumbai'
+- '"brand strategy agency" Bengaluru OR Bangalore'
+- '"brand consulting" agency Delhi OR Gurgaon'
+- '"integrated marketing agency" India'
+- '"full-service digital agency" India'
+- '"performance marketing agency" India D2C'
+- '"media planning and buying" agency India'
+- '"consumer insights" agency India'
+- '"brand launch" agency India'
+- '"go-to-market" agency India consumer brands'
+- '"we help D2C brands" India'
+- '"we work with consumer brands" agency India'
+- '"D2C marketing agency" India'
+- '"FMCG marketing agency" India'
+- '"creative agency" "consumer brands" Mumbai'
+- '"advertising agency" "brand strategy" Pune'
+- '"digital marketing agency" "brand strategy" Hyderabad'
+- '"growth marketing" agency "e-commerce brands" India'
+- '"independent agency" advertising India'
+- '"boutique agency" brand India'
+exclude_domains:
+- clutch.co
+- goodfirms
+- designrush
+- sortlist
+- agencyspotter
+- semrush
+- upwork
+- fiverr
+- freelancer.
+- toptal
+- behance
+- dribbble
+- afaqs
+- exchange4media
+- campaignindia
+- adageindia
+- adgully
+- bestmediainfo
+- economictimes
+- business-standard
+- livemint
+- yourstory
+- inc42
+- entrackr
+- moneycontrol
+- startupindia
+- justdial
+- sulekha
+- indiamart
+- facebook.
+- instagram.
+- linkedin.
+- twitter.
+- x.com
+- youtube.
+- pinterest.
+- medium.com
+- substack.com
+- wordpress.com
+- blogspot.
+- wikipedia.
+- indeed.
+- naukri
+- glassdoor.
+- quora.
+- reddit.
+- groupm
+- wpp.com
+- publicisgroupe
+- omnicom
+- interpublic
+- dentsu
+- havas
+- madisonindia
+- accenture
+- deloitte
+- kantar
+- nielsen
+- ipsos
+- gov
+- edu
+disqualify:
+- web design and development agency
+- website development company
+- seo services company
+- app development company
+- software development company
+- influencer marketplace
+- we are a market research company
+- fieldwork services
+- panel provider
+- cati
+- data collection agency
+- pr agency only
+- digital marketing course
+- digital marketing training
+- learn digital marketing
+- franchise opportunities
+- become a partner agency
+signals:
+  insights_offering:
+    weight: 20
+    label: consumer insights and research
+    keywords:
+    - consumer insights
+    - consumer research
+    - market research
+    - brand track
+    - brand health
+    - focus group
+    - consumer understanding
+    - audience research
+    - u&a study
+  consumer_brand_focus:
+    weight: 20
+    label: D2C and consumer-brand clients
+    keywords:
+    - d2c
+    - direct-to-consumer
+    - fmcg
+    - consumer brands
+    - cpg
+    - e-commerce brands
+    - quick commerce
+    - beauty brands
+    - food and beverage
+  brand_strategy:
+    weight: 15
+    label: brand strategy and positioning
+    keywords:
+    - brand strategy
+    - positioning
+    - brand positioning
+    - go-to-market
+    - gtm strategy
+    - brand architecture
+    - brand consulting
+  performance_media:
+    weight: 15
+    label: performance and programmatic media
+    keywords:
+    - performance marketing
+    - media planning
+    - media buying
+    - paid media
+    - programmatic
+    - roas
+    - meta ads
+    - google ads
+  creative_content:
+    weight: 10
+    label: creative and content production
+    keywords:
+    - creative campaigns
+    - ad films
+    - content production
+    - campaign ideas
+    - ugc
+    - brand films
+    - storytelling
+  launch_work:
+    weight: 10
+    label: product and brand launches
+    keywords:
+    - product launch
+    - brand launch
+    - launch campaign
+    - new product
+    - launch strategy
+penalties:
+  pure_execution_shop: -20
+  wrong_segment: -15
+  large_enterprise: -15
+  no_decision_maker: -10
+  no_contact: -10
+context_label: client_categories
+context_terms:
+- skincare
+- beauty
+- personal care
+- haircare
+- wellness
+- nutrition
+- supplements
+- food
+- beverage
+- snacks
+- fashion
+- apparel
+- jewellery
+- jewelry
+- footwear
+- baby care
+- home care
+- kitchen
+- appliances
+- electronics
+- fintech
+- healthcare
+- pharma
+- education
+- edtech
+- real estate
+- automotive
+- hospitality
+- quick commerce
+- fmcg
+small_business_terms:
+- independent agency
+- boutique agency
+- founder-led
+- i founded
+- i started
+- our small team
+- we are a small
+- family-owned
+- bootstrapped
+visual_terms:
+- instagram.com/
+- our work
+- case studies
+- portfolio
+- showreel
+- vimeo.com/
+- youtube.com/
+pitch:
+  product_name: YourProduct
+  subject_template: faster consumer reads for your {context} clients
+  what_it_is: EXAMPLE — what your product does, in one sentence, in plain words.
+  why_they_care: 'EXAMPLE — why this kind of business benefits: the outcome, not the feature
+    list.'
+  hook_template: you do {signal} for {context} brands
+  offer: EXAMPLE — a small, specific ask that is easy to decline.

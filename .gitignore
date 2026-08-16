@@ -1,0 +1,18 @@
+# Crawl caches and results. Never committed:
+#  - cache/ holds fetched HTML from real businesses (hundreds of MB)
+#  - output/ holds real contact details for real companies. Publishing scraped
+#    business emails to a repository is republishing personal data, whatever the
+#    repo's visibility setting. Sample files under samples/ are synthetic.
+cache*/
+output*/
+logs/
+.venv/
+.env
+__pycache__/
+*.pyc
+*.eml
+unlock-key.json
+.DS_Store
+
+# Local, un-redacted profiles (real sender details, real positioning)
+icp/noahaic-agencies.yaml

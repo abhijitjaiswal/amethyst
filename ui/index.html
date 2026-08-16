@@ -1,0 +1,314 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>amethyst</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{
+    --bg:#0d1117;--panel:#161b22;--line:#252c37;--ink:#e6edf3;--muted:#8b949e;
+    --amber:#ffb03a;--green:#3fb950;--red:#f85149;--blue:#58a6ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:14px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+  header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+         padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);
+         position:sticky;top:0;z-index:5}
+  h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.02em}
+  h1 span{color:var(--amber)}
+  select,input,button{font:inherit;background:#0d1117;color:var(--ink);
+         border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+  button{cursor:pointer}
+  button:hover{border-color:var(--amber);color:var(--amber)}
+  button.primary{background:var(--amber);color:#111;border-color:var(--amber);font-weight:600}
+  button.primary:hover{opacity:.9;color:#111}
+  .grow{flex:1}
+  .count{color:var(--muted);font-size:12.5px}
+  main{padding:14px 18px 60px}
+  .lead{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;
+        background:var(--panel)}
+  .lead.done{opacity:.45}
+  .row1{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .name{font-weight:700}
+  .fit{font-variant-numeric:tabular-nums;font-weight:700;padding:1px 7px;border-radius:20px;
+       font-size:12px;background:#20262e}
+  .fit.hi{color:#111;background:var(--amber)}
+  .fit.mid{color:var(--amber)}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .meta{color:var(--muted);font-size:12.5px;margin-top:3px}
+  .why{margin-top:7px;font-size:13.5px}
+  .tags{margin-top:7px;display:flex;gap:5px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);
+       color:var(--muted)}
+  .acts{margin-top:9px;display:flex;gap:6px;flex-wrap:wrap}
+  .acts button{font-size:12px;padding:3px 9px}
+  .st{font-size:11px;padding:1px 8px;border-radius:20px;border:1px solid var(--line)}
+  .st.CONTACTED{color:var(--green);border-color:var(--green)}
+  .st.SKIP{color:var(--red);border-color:var(--red)}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);
+         border-radius:12px;max-width:820px;width:92vw;padding:0}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  .dhead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .dbody{padding:14px 16px;max-height:62vh;overflow:auto}
+  pre{white-space:pre-wrap;word-break:break-word;background:#0d1117;border:1px solid var(--line);
+      border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;margin:0}
+  .note{color:var(--muted);font-size:12.5px;margin:0 0 10px}
+</style>
+
+<header>
+  <h1>amethyst</h1>
+  <select id="market"></select>
+  <select id="sort">
+    <option value="fit">sort: fit score</option>
+    <option value="name">sort: company</option>
+  </select>
+  <input id="q" placeholder="filter…" size="14">
+  <label class="count"><input type="checkbox" id="hideDone"> hide actioned</label>
+  <span class="grow"></span>
+  <span class="count" id="count"></span>
+  <span class="count" id="prog"></span>
+  <button id="reviewBtn">Review borderline with agent</button>
+  <button id="icpBtn">New ICP…</button>
+  <button id="jsonBtn">Download JSON</button>
+  <button class="primary" id="outreachBtn">Build outreach.csv</button>
+</header>
+
+<main id="list"></main>
+
+<dialog id="dlg">
+  <div class="dhead">
+    <strong id="dtitle">Agent</strong>
+    <span class="grow"></span>
+    <button id="copyBtn">Copy prompt</button>
+    <button class="primary" id="runBtn">Run agent</button>
+    <button id="applyBtn" style="display:none">Apply verdicts</button>
+    <button id="closeBtn">Close</button>
+  </div>
+  <div class="dbody">
+    <p class="note" id="dnote"></p>
+    <pre id="dtext"></pre>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+let LEADS = [], MARKET = "output", AGENT = "", LAST_VERDICTS = [];
+
+async function boot() {
+  const m = await (await fetch("/api/markets")).json();
+  AGENT = m.agent;
+  $("#market").innerHTML = m.markets
+    .map(x => `<option value="${x.id}">${x.label} — ${x.rows} leads</option>`).join("");
+  MARKET = m.markets[0]?.id || "output";
+  await load();
+}
+
+async function load() {
+  MARKET = $("#market").value || MARKET;
+  const r = await (await fetch("/api/leads?market=" + encodeURIComponent(MARKET))).json();
+  LEADS = r.leads;
+  render();
+}
+
+function render() {
+  const q = $("#q").value.trim().toLowerCase();
+  const hide = $("#hideDone").checked;
+  let rows = LEADS.filter(r =>
+    (!q || JSON.stringify(r).toLowerCase().includes(q)) &&
+    (!hide || (r.status || "NEW") === "NEW"));
+  rows.sort($("#sort").value === "fit"
+    ? (a, b) => b.fit_score - a.fit_score
+    : (a, b) => a.company_name.localeCompare(b.company_name));
+  $("#count").textContent = `${rows.length} of ${LEADS.length}`;
+
+  $("#list").innerHTML = rows.map(r => {
+    const fit = +r.fit_score;
+    const cls = fit >= 90 ? "hi" : fit >= 78 ? "mid" : "";
+    const st = r.status || "NEW";
+    const dropped = r.override === "drop";
+    const tags = (r.specialties || "").split(";").filter(Boolean)
+      .map(t => `<span class="tag">${t.replace(/_/g, " ")}</span>`).join("");
+    const who = r.decision_maker_name
+      ? `${esc(r.decision_maker_name)}${r.decision_maker_role ? " · " + esc(r.decision_maker_role) : ""}`
+      : "<em>no named contact</em>";
+    return `<div class="lead ${st !== "NEW" || dropped ? "done" : ""}">
+      <div class="row1">
+        <span class="fit ${cls}">${fit}</span>
+        <span class="name">${esc(r.company_name)}</span>
+        <a href="${r.official_website}" target="_blank" rel="noopener">site ↗</a>
+        ${st !== "NEW" ? `<span class="st ${st}">${st}</span>` : ""}
+        ${dropped ? `<span class="st SKIP" title="${esc(r.override_why)}">agent: drop</span>` : ""}
+      </div>
+      <div class="meta">${who}
+        ${r.business_email ? ` · <a href="mailto:${r.business_email}">${r.business_email}</a>` : " · <em>no email</em>"}
+        ${r.business_phone ? " · " + esc(r.business_phone) : ""}
+        ${r.city || r.state ? " · " + esc([r.city, r.state].filter(Boolean).join(", ")) : ""}</div>
+      <div class="why">${esc(r.fit_reason)}</div>
+      <div class="tags">${tags}</div>
+      <div class="acts">
+        <button onclick="mark('${r.official_website}','CONTACTED')">mark contacted</button>
+        <button onclick="mark('${r.official_website}','SKIP')">skip</button>
+        <button onclick="mark('${r.official_website}','NEW')">reset</button>
+        <button onclick="sources(${JSON.stringify(r.source_urls || "").replace(/"/g, "&quot;")})">sources</button>
+      </div>
+    </div>`;
+  }).join("") || `<p class="note">nothing matches.</p>`;
+}
+
+const esc = s => (s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+async function mark(website, status) {
+  await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ market: MARKET, website, status }) });
+  const r = LEADS.find(x => x.official_website === website);
+  if (r) r.status = status;
+  render();
+}
+
+function sources(urls) {
+  show("Evidence", "Every field on that lead was read from one of these pages.",
+       (urls || "").split(";").filter(Boolean).join("\n"));
+}
+
+function show(title, note, text, expect) {
+  const t = document.querySelector("#tplDl"); if (t) t.style.display = "none";
+  $("#dtitle").textContent = title;
+  $("#dnote").textContent = note;
+  $("#dtext").textContent = text;
+  $("#runBtn").style.display = expect ? "" : "none";
+  $("#runBtn").dataset.expect = expect || "";
+  $("#dlg").showModal();
+}
+
+$("#reviewBtn").onclick = async () => {
+  const r = await (await fetch("/api/review-prompt?market=" + encodeURIComponent(MARKET))).json();
+  show("Review borderline leads",
+       `Runs: ${AGENT}. Nothing is sent anywhere else, and nothing changes until you act on the answer.`,
+       r.prompt, "verdicts");
+};
+
+$("#applyBtn").onclick = async () => {
+  const r = await (await fetch("/api/apply-verdicts", { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ market: MARKET, verdicts: LAST_VERDICTS }) })).json();
+  $("#dnote").textContent =
+    `applied — ${r.applied.drop} dropped, ${r.applied.fix_name} names cleared. `
+    + `leads.csv untouched; overrides.json holds this and can be deleted to undo.`;
+  $("#applyBtn").style.display = "none";
+  await load();
+};
+
+$("#icpBtn").onclick = () => {
+  show("Target a new product or market",
+    "Download the annotated template and the brief, then hand both to your coding agent. "
+    + "Nothing here calls a model — you and the agent write the file, the pipeline runs it.",
+    `1.  Download the two files below.
+
+2.  In your terminal, in this folder:
+
+        claude          (or cursor / codex)
+
+3.  Paste the brief, filling in its two blanks:
+
+        Read prompts/make_icp.md.
+        My product is: <what you sell, concretely>
+        My customer is: <who, and which market>
+        Write icp/<name>.yaml
+
+4.  Read what it writes. The queries decide everything downstream,
+    and you know the market better than it does.
+
+5.  Run it:
+
+        ./.venv/bin/python -m src.main run --icp <name> --locale in --count 100
+
+6.  Reload this page — the market appears in the dropdown.`);
+  const bar = document.querySelector("#dlg .dhead");
+  if (!document.querySelector("#tplDl")) {
+    const wrap = document.createElement("span");
+    wrap.id = "tplDl";
+    wrap.innerHTML =
+      `<button onclick="location.href='/api/template?file=TEMPLATE.yaml'">TEMPLATE.yaml</button>
+       <button onclick="location.href='/api/template?file=make_icp.md'">make_icp.md</button>
+       <button onclick="location.href='/api/template?file=example'">worked example</button>`;
+    bar.insertBefore(wrap, bar.querySelector("#copyBtn"));
+  }
+  document.querySelector("#tplDl").style.display = "";
+};
+
+$("#jsonBtn").onclick = () => {
+  // includes applied verdicts and your status marks, which leads.csv does not
+  location.href = "/api/leads.json?market=" + encodeURIComponent(MARKET);
+};
+
+$("#outreachBtn").onclick = async () => {
+  const b = $("#outreachBtn");
+  b.disabled = true; b.textContent = "building…";
+  const r = await (await fetch("/api/outreach", { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ market: MARKET }) })).json();
+  b.disabled = false; b.textContent = "Build outreach.csv";
+  if (!r.ok) {
+    show("Cannot build outreach", r.error, r.how || "");
+    return;
+  }
+  // one file, all sendable leads for this market — downloaded straight away
+  const a = document.createElement("a");
+  a.href = "/api/download?market=" + encodeURIComponent(MARKET) + "&file=outreach.csv";
+  a.download = ""; document.body.appendChild(a); a.click(); a.remove();
+  show("outreach.csv built and downloading",
+    `${r.count} messages in one file`
+    + (r.skipped ? `, ${r.skipped} excluded (agent-dropped or skipped)` : "")
+    + `. Nothing sent and nothing in Gmail — import it to a Sheet and run the Apps Script. `
+    + `Also saved at ${r.path}`,
+    r.sample);
+};
+
+$("#copyBtn").onclick = () => navigator.clipboard.writeText($("#dtext").textContent);
+$("#closeBtn").onclick = () => $("#dlg").close();
+
+$("#runBtn").onclick = async () => {
+  const btn = $("#runBtn"), prompt = $("#dtext").textContent;
+  btn.disabled = true; btn.textContent = "running…";
+  const r = await (await fetch("/api/agent", { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, expect: btn.dataset.expect }) })).json();
+  btn.disabled = false; btn.textContent = "Run agent";
+  if (!r.ok) { $("#dtext").textContent = "AGENT FAILED\n\n" + (r.error || "") + "\n\n" + (r.raw || ""); return; }
+  if (r.verdicts) {
+    const lines = r.verdicts.map(v => `${v.verdict.toUpperCase().padEnd(9)} ${v.website}\n          ${v.why}`);
+    $("#dnote").textContent = `${r.verdicts.length} verdicts. Read them — applying is reversible, but a wrong drop is still a lost lead.`;
+    $("#dtext").textContent = lines.join("\n\n");
+    LAST_VERDICTS = r.verdicts;
+    $("#applyBtn").style.display = "";
+  } else {
+    $("#dtext").textContent = r.raw;
+  }
+};
+
+["market", "sort", "q", "hideDone"].forEach(id =>
+  $("#" + id).addEventListener(id === "q" ? "input" : "change", id === "market" ? load : render));
+async function poll() {
+  try {
+    const r = await (await fetch("/api/progress")).json();
+    const live = r.progress.filter(p => p.running);
+    const known = r.progress.map(p => p.market).join(",");
+    $("#prog").textContent = live.length
+      ? live.map(p => `⟳ ${p.market}: ${p.researched}/${p.candidates} crawled (${p.reachable} reachable)`).join("  ")
+      : "";
+    // a market that finished and got exported since page load should appear
+    if (known !== LAST_MARKETS && r.progress.some(p => p.exported)) {
+      LAST_MARKETS = known;
+      const m = await (await fetch("/api/markets")).json();
+      const cur = $("#market").value;
+      $("#market").innerHTML = m.markets
+        .map(x => `<option value="${x.id}">${x.label} — ${x.rows} leads</option>`).join("");
+      if ([...$("#market").options].some(o => o.value === cur)) $("#market").value = cur;
+    }
+  } catch (e) { /* server stopped; leave the page usable */ }
+}
+let LAST_MARKETS = "";
+setInterval(poll, 4000);
+poll();
+boot();
+</script>
