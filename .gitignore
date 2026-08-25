@@ -20,3 +20,13 @@ icp/*.yaml
 !icp/TEMPLATE.yaml
 !icp/travel-advisors.yaml
 !icp/marketing-agencies.yaml
+
+# Build artifacts
+*.egg-info/
+build/
+dist/
+
+# bezel's specification, not amethyst's. It also carries product positioning,
+# and amethyst is a public generic engine that must know nothing about the
+# products built on top of it.
+AI_Lead_Discovery/

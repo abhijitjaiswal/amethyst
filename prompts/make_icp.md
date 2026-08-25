@@ -29,7 +29,7 @@ file at `icp/<name>.yaml`.
 Load it to check it parses:
 
 ```bash
-./.venv/bin/python -c "from src import icp; p=icp.load('<name>'); print(p.name, len(p.queries), len(p.signals))"
+./.venv/bin/python -c "from amethyst import icp; p=icp.load('<name>'); print(p.name, len(p.queries), len(p.signals))"
 ```
 
 ## What good looks like
@@ -71,7 +71,7 @@ an outcome for that specific business type, not a feature list.
 ## After it is written
 
 ```bash
-python -m src.main run --icp icp/<name>.yaml --locale us --count 100
+amethyst run --icp icp/<name>.yaml --locale us --count 100
 ```
 
 Then **read `output-<name>/top_leads.md` before anything else**, and check ten

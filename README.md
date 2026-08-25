@@ -36,7 +36,7 @@ or a JavaScript-rendered widget are missed, and blanks are common — a lead wit
 no published email stays a lead with no email rather than a plausible guess.
 
 **One exception, stated plainly because the guarantee above is the reason to
-use this.** An optional LLM extraction backend exists in `src/extraction.py`,
+use this.** An optional LLM extraction backend exists in `amethyst/extraction.py`,
 selectable with `AMETHYST_EXTRACTION=scrapegraphai` and an `OPENAI_API_KEY`.
 It is **off by default and unused by every documented command.** Turning it on
 trades the no-fabrication property away: a model reads the page, so an invented
@@ -108,7 +108,7 @@ provision.
 ### First run
 
 ```bash
-./.venv/bin/python -m src.main run --icp travel-advisors --locale us --count 100
+./.venv/bin/amethyst run --icp travel-advisors --locale us --count 100
 ```
 
 Roughly ten minutes: about two for search and eight for crawling. Every stage
@@ -228,8 +228,8 @@ Then do the two things the agent cannot:
    That is the run to inspect, not the tenth.
 
 ```bash
-./.venv/bin/python -c "from src import icp; p=icp.load('icp/dental-practices.yaml'); print(p.name, len(p.queries), len(p.signals))"
-./.venv/bin/python -m src.main run --icp dental-practices --locale us --count 100
+./.venv/bin/python -c "from amethyst import icp; p=icp.load('icp/dental-practices.yaml'); print(p.name, len(p.queries), len(p.signals))"
+./.venv/bin/amethyst run --icp dental-practices --locale us --count 100
 ```
 
 ### The shape, abbreviated
@@ -283,16 +283,16 @@ a new profile is private by default rather than private only if you remember.
 ## Commands
 
 ```bash
-python -m src.main discover --icp <name> --locale us --count 400
-python -m src.main research --icp <name> --workers 12
-python -m src.main score    --icp <name>
-python -m src.main export   --icp <name>
-python -m src.main run      --icp <name> --count 100    # all four
+amethyst discover --icp <name> --locale us --count 400
+amethyst research --icp <name> --workers 12
+amethyst score    --icp <name>
+amethyst export   --icp <name>
+amethyst run      --icp <name> --count 100    # all four
 
-python -m src.main outreach --icp <name>                # draft emails
-python -m src.main drafts   --icp <name> --limit 15     # into your mailbox
-python -m src.main drafts   --icp <name> --eml          # .eml files instead
-python -m src.main cache    --repair                    # integrity check
+amethyst outreach --icp <name>                # draft emails
+amethyst drafts   --icp <name> --limit 15     # into your mailbox
+amethyst drafts   --icp <name> --eml          # .eml files instead
+amethyst cache    --repair                    # integrity check
 ```
 
 `--fresh` ignores the cache. Deleting `cache-<name>/researched.json` re-extracts
@@ -308,7 +308,7 @@ it drops into any mail-merge. Two built-in routes, both **drafts only**:
 
 ```bash
 export AMETHYST_MAIL_USER=you@yourdomain.com
-./.venv/bin/python -m src.main drafts --icp <name> --limit 15
+./.venv/bin/amethyst drafts --icp <name> --limit 15
 ```
 
 IMAP `APPEND` into your Drafts folder. The password is prompted for and never
@@ -343,7 +343,7 @@ Proton and Tutanota have no direct IMAP at all; amethyst says so and points at
 Proton Bridge or `--eml` rather than returning a host that cannot work.
 
 ```bash
-./.venv/bin/python -m src.main drafts --icp <name> --eml --sender you@yours.com
+./.venv/bin/amethyst drafts --icp <name> --eml --sender you@yours.com
 ```
 
 Writes `.eml` files that open in any mail client. No credentials at all — do
@@ -409,7 +409,7 @@ waiting. That is the intended cost, not an oversight.
 ## Layout
 
 ```
-src/
+amethyst/
   discovery.py     search backends, domain dedup          generic
   research.py      polite fetching, caching, atomic writes generic
   extraction.py    HTML → facts                           ICP-driven

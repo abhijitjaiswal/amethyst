@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amethyst"
+version = "0.2.0"
+description = "Deterministic B2B lead discovery: parsers, not language models"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "beautifulsoup4>=4.13",
+    "ddgs>=9.0",
+    "httpx>=0.28",
+    "lxml>=5.0",
+    "python-dotenv>=1.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# The LLM extraction backend. Off by default; enabling it trades away the
+# no-fabrication guarantee. See README.
+llm = ["scrapegraphai>=2.1"]
+
+[project.scripts]
+amethyst = "amethyst.main:main"
+
+[tool.setuptools]
+# The package was `src/` and invoked as `python -m src.main`, which works for a
+# standalone clone and breaks the moment anything imports it: `src` is the most
+# collision-prone name in Python. Renaming it is what makes amethyst usable as
+# the research engine underneath another project.
+packages = ["amethyst"]
+
+[tool.setuptools.package-data]
+amethyst = ["../icp/*.yaml", "../prompts/*", "../ui/*"]

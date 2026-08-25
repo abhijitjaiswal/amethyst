@@ -78,7 +78,7 @@ def write_summary(path: Path, *, discovered: int, researched: int, rejected: int
 
     top20 = sorted(qualified, key=lambda r: -int(r["fit_score"]))[:20]
     lines = [
-        "# Skymi lead research — summary",
+        "# amethyst lead research — summary",
         "",
         f"Generated {dt.date.today().isoformat()}",
         "",
@@ -124,7 +124,7 @@ def _pct(a: int, b: int) -> str:
 
 def write_top_leads(path: Path, rows: list[dict], n: int = 25) -> None:
     top = sorted(rows, key=lambda r: -int(r["fit_score"]))[:n]
-    out = ["# Top prospects by Skymi fit score", "",
+    out = ["# Top prospects by fit score", "",
            f"Generated {dt.date.today().isoformat()}. "
            f"Every field below was read from the company's own website; blanks mean "
            f"nothing was published, never a guess.", ""]
@@ -141,7 +141,7 @@ def write_top_leads(path: Path, rows: list[dict], n: int = 25) -> None:
             f"- **LinkedIn:** {r.get('decision_maker_linkedin') or r.get('company_linkedin') or '—'}",
             f"- **Specialties:** {r.get('specialties','') or '—'}",
             "",
-            f"**Why Skymi fits:** {r['fit_reason']}",
+            f"**Why it fits:** {r['fit_reason']}",
             "",
         ]
     path.write_text("\n".join(out))

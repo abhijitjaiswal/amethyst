@@ -47,6 +47,122 @@ def cmd_discover(args) -> None:
     print(f"discovered {len(cands)} candidate domains -> {discovery.CANDIDATES_FILE}")
 
 
+def _derived_reddit_queries(profile) -> list[str]:
+    """Search terms when the profile configures none.
+
+    Reddit search is AND-ish across terms, so pairing one asking-phrase with
+    one topic word is what actually returns rows; querying the asking-phrase
+    alone returns the whole subreddit, and querying both full lists returns
+    nothing. Capped at 12 — each is a network round trip with a 1.5s pace.
+    """
+    from .intent import DEFAULT_INTENT_PHRASES
+
+    topics = [s.label for s in profile.signals if s.label][:4] or profile.relevance[:4]
+    asks = ["looking for", "recommendations for", "any agency that"]
+    return [f'"{a}" {t}' for t in topics for a in asks][:12]
+
+
+def cmd_intent(args) -> None:
+    """Find people ASKING, and bridge them into the ordinary pipeline.
+
+    The output is deliberately two things:
+      * intent.csv — every hit, freshest first, including the ones that go no
+        further. A post that cannot be resolved to a company is still worth a
+        human's eyes; silently dropping it is the mistake this project has
+        already made once with wrong-door contacts.
+      * new rows in candidates.json — the resolvable ones, tagged with their
+        source, so `research`/`score`/`export` treat them like any other
+        candidate and contact happens only through a published address.
+    """
+    import csv as _csv
+
+    from . import intent as intent_mod
+
+    log = logging.getLogger("main")
+    profile = getattr(SETTINGS, "profile", None)
+    if not profile:
+        raise SystemExit("intent needs a profile: pass --icp <name>.")
+    if not profile.has_intent:
+        raise SystemExit(
+            f"{profile.name} has no usable `intent:` block, so there is nothing "
+            "to search.\nIt needs `phrases` plus at least one of `subreddits` "
+            "or `job_queries` — see icp/TEMPLATE.yaml.")
+
+    hits: list[intent_mod.IntentHit] = []
+    want = (args.source or "all").lower()
+    loc = locales.get(SETTINGS.locale)
+
+    # Everything below falls back to a default when the profile says nothing,
+    # so `intent` works on a profile written before this existed.
+    subs = profile.subreddits or list(loc.subreddits)
+    rq = profile.reddit_queries or _derived_reddit_queries(profile)
+    jq = profile.intent_job_queries(loc.country)
+
+    if want in ("all", "reddit") and subs:
+        from . import reddit
+        if not (os.getenv("REDDIT_CLIENT_ID") and os.getenv("REDDIT_CLIENT_SECRET")):
+            # Measured, not assumed: the keyless path returns 403 from an
+            # ordinary machine. Say so before spending two minutes proving it.
+            log.warning("no REDDIT_CLIENT_ID/REDDIT_CLIENT_SECRET — Reddit will "
+                        "almost certainly refuse (403). Create a 'script' app at "
+                        "reddit.com/prefs/apps, or run --source jobs, which needs "
+                        "no credentials.")
+        log.info("reddit: r/%s", " r/".join(subs))
+        hits += reddit.search(subs, rq, window=args.window)
+        reddit.resolved_author_sites([h for h in hits if h.source == "reddit"])
+
+    if want in ("all", "jobs") and jq:
+        from . import jobs
+        hits += jobs.search(jq)
+
+    for h in hits:
+        h.fit = intent_mod.score_hit(h, profile)          # type: ignore[attr-defined]
+
+    # Freshest first, then strongest. Recency leads because intent decays; a
+    # 20-day-old perfect match is worth less than a live decent one.
+    hits.sort(key=lambda h: (h.age_hours if h.created_utc else 0, -getattr(h, "fit", 0)))
+
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    out = OUTPUT / "intent.csv"
+    with out.open("w", newline="", encoding="utf-8") as fh:
+        w = _csv.writer(fh)
+        w.writerow(["intent_score", "age_hours", "source", "channel", "title",
+                    "url", "author", "replies", "company_domains",
+                    "matched", "not_pursued_because"])
+        for h in hits:
+            w.writerow([getattr(h, "fit", 0),
+                        "" if not h.created_utc else round(h.age_hours, 1),
+                        h.source, h.channel, h.title[:160], h.url, h.author,
+                        h.replies, ";".join(h.company_domains),
+                        ";".join(h.matched_phrases), h.disqualified])
+
+    # --- the bridge -----------------------------------------------------
+    existing = {c.domain: c for c in discovery.load_candidates()}
+    added = 0
+    for h in hits:
+        if h.disqualified or getattr(h, "fit", 0) < args.min_intent:
+            continue
+        for dom in h.company_domains:
+            if dom in existing:
+                continue
+            existing[dom] = discovery.Candidate(
+                domain=dom, url=f"https://{dom}/", title=h.title[:120],
+                snippet=h.text[:300], query=f"intent:{h.source}", source=h.source,
+                intent_url=h.url, intent_ts=h.created_utc,
+                intent_quote=(h.title or h.text)[:200],
+                intent_score=int(getattr(h, "fit", 0)))
+            added += 1
+    discovery.save_candidates(list(existing.values()))
+
+    pursued = sum(1 for h in hits if not h.disqualified and getattr(h, "fit", 0) >= args.min_intent)
+    print(f"\n  {len(hits)} intent hits -> {out}")
+    print(f"  {pursued} above the intent bar; {added} new company domain(s) queued")
+    print(f"  {sum(1 for h in hits if h.disqualified)} recorded but not pursued "
+          f"(unresolvable employer, wrong side of the table, or throwaway account)")
+    if added:
+        print(f"\n  next: amethyst research --icp {profile.name}")
+
+
 def cmd_research(args) -> None:
     log = logging.getLogger("main")
     cands = discovery.load_candidates()
@@ -358,17 +474,18 @@ SOURCES = [
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python -m src.main",
-                                description="Skymi B2B lead discovery")
+    p = argparse.ArgumentParser(prog="amethyst",
+                                description="amethyst — deterministic B2B lead discovery")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, fn, helptext in [
         ("discover", cmd_discover, "search for candidate companies"),
         ("research", cmd_research, "fetch and extract each candidate's site"),
-        ("score", cmd_score, "apply the Skymi fit score"),
+        ("score", cmd_score, "apply the profile's fit score"),
         ("export", cmd_export, "write leads.csv and the reports"),
         ("cache", cmd_cache, "check cache integrity (--repair to fix)"),
         ("outreach", cmd_outreach, "draft personalised emails (sends nothing)"),
         ("drafts", cmd_drafts, "put outreach.csv into your mailbox as drafts (cannot send)"),
+        ("intent", cmd_intent, "find people ASKING (reddit + job posts), freshest first"),
         ("run", cmd_run, "the whole pipeline"),
     ]:
         sp = sub.add_parser(name, help=helptext)
@@ -383,6 +500,10 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--eml", action="store_true",
                         help="drafts: write .eml files instead of using IMAP (no password)")
         sp.add_argument("--dry-run", action="store_true", help="drafts: connect to nothing")
+        sp.add_argument("--source", default="all", help="intent: reddit | jobs | all")
+        sp.add_argument("--window", default="month", help="intent: reddit window (day|week|month)")
+        sp.add_argument("--min-intent", type=int, default=45,
+                        help="intent: bar for queueing a company for the crawl")
         sp.add_argument("--sender", default="", help="drafts: from address for .eml output")
         sp.add_argument("--review", action="store_true",
                         help="outreach: write a marked, NON-sendable review copy")
@@ -405,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
         want = Path(str(args.icp)).stem
         if os.environ.get("AMETHYST_ICP_NAME") != want:
             os.environ["AMETHYST_ICP_NAME"] = want
-            os.execve(sys.executable, [sys.executable, "-m", "src.main", *sys.argv[1:]],
+            os.execve(sys.executable, [sys.executable, "-m", "amethyst.main", *sys.argv[1:]],
                       os.environ)
         profile = icp_mod.load(args.icp)
         scoring.use(profile)

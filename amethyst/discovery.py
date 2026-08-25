@@ -33,6 +33,13 @@ class Candidate:
     snippet: str = ""
     query: str = ""
     source: str = "search"
+    # Provenance when this candidate came from an intent source rather than a
+    # keyword search. Defaulted so an existing candidates.json still loads —
+    # Candidate(**c) fills what an older cache does not have.
+    intent_url: str = ""
+    intent_ts: int = 0
+    intent_quote: str = ""
+    intent_score: int = 0
 
 
 # ------------------------------------------------------------------ helpers

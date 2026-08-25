@@ -32,6 +32,11 @@ class Locale:
     # and were never asked to prove where they are.
     cctlds: tuple[str, ...] = ()
     evidence_terms: tuple[str, ...] = ()
+    # Where this market's small businesses actually ask for vendors. A default
+    # so the intent pass works with no configuration; a profile can override.
+    # Chosen for where BUYERS post, not where peers do — r/marketing is mostly
+    # other agencies, which is the wrong side of the table.
+    subreddits: tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------- US
@@ -71,6 +76,8 @@ US = Locale(
     regions=US_STATES,
     # North American Numbering Plan
     phone_pattern=r"(?:\+1[\s.\-]?)?(?:\(?([2-9]\d{2})\)?[\s.\-]?)([2-9]\d{2})[\s.\-]?(\d{4})\b",
+    subreddits=("smallbusiness", "Entrepreneur", "askmarketing", "consulting",
+                "startups", "ecommerce"),
     cctlds=(".us",),
     # ".com" is deliberately absent: it is the default TLD everywhere and
     # proves nothing. Nor are "USA" and "America" — a page saying so is as weak
@@ -142,6 +149,8 @@ INDIA = Locale(
         "weddingwire", "wedmegood", "shaadisaga", "zankyou",
     },
     currency_hint="₹",
+    subreddits=("IndiaBusiness", "StartUpIndia", "indianstartups", "india",
+                "bangalore", "mumbai", "IndianFood_Business", "smallbusiness"),
     cctlds=(".in", ".co.in", ".net.in", ".org.in"),
     # STRONG markers only — things a business OUTSIDE India does not put on
     # its site. The country's own name is deliberately absent: "we plan trips

@@ -5,7 +5,7 @@ afterwards showed the product-specific part was 6 signal categories, 56
 keywords, 15 weights and a list of domains to skip. Vocabulary and numbers.
 No logic. So it belongs in a file.
 
-An ICP file answers five questions, and nothing in src/ needs to know the
+An ICP file answers five questions, and nothing in amethyst/ needs to know the
 answers:
 
   who am I looking for      queries, relevance
@@ -70,6 +70,47 @@ class ICP:
     visual_terms: list[str] = field(default_factory=list)
     pitch: dict[str, str] = field(default_factory=dict)
     min_fit_score: int = 70
+
+    # ---- intent (optional; absent = the intent pass is simply not available)
+    # Capability answers "could they buy this"; intent answers "are they asking
+    # for it right now". Kept in a nested `intent:` block in YAML and flattened
+    # here, so a profile that never uses it stays exactly as short as before.
+    subreddits: list[str] = field(default_factory=list)
+    reddit_queries: list[str] = field(default_factory=list)
+    job_queries: list[str] = field(default_factory=list)
+    intent_phrases: list[str] = field(default_factory=list)   # "looking for an agency"
+    buying_phrases: list[str] = field(default_factory=list)   # budget, timeline, "DM me"
+    intent_exclude: list[str] = field(default_factory=list)   # "I run an agency" — wrong side
+
+    @property
+    def has_intent(self) -> bool:
+        """Always true in practice.
+
+        The intent pass needs asking-language, a topic, and somewhere to look.
+        Asking-language ships as a default (it is product-independent), the
+        topic is `relevance` which every profile already has, and the places
+        default per locale. So an `intent:` block is TUNING, not a
+        prerequisite — requiring one would have made the feature unreachable
+        for every profile already written.
+        """
+        return bool(self.relevance or self.intent_phrases)
+
+    def intent_job_queries(self, country: str = "") -> list[str]:
+        """Job searches derived from the profile when none are configured.
+
+        Signal LABELS are used rather than `relevance` stems because labels are
+        written for humans ("consumer research") while stems are truncated for
+        matching ("communicat") and read as nonsense in a search query.
+
+        Crude on purpose: it produces a usable first pass, and the note in the
+        README says an agent should replace it with real role titles, which is
+        knowledge a derivation cannot have.
+        """
+        if self.job_queries:
+            return list(self.job_queries)
+        where = f" {country}" if country else ""
+        labels = [s.label for s in self.signals if s.label][:5]
+        return [f'"{l}" (hiring OR careers OR "we are hiring"){where}' for l in labels]
 
     # ---- convenience ------------------------------------------------
     @property
@@ -139,7 +180,26 @@ def load(path: str | Path) -> ICP:
         visual_terms=raw.get("visual_terms", []),
         pitch=raw.get("pitch", {}) or {},
         min_fit_score=int(raw.get("min_fit_score", 70)),
+        **_intent_block(raw.get("intent") or {}),
     )
+
+
+def _intent_block(b: dict) -> dict:
+    """Flatten the optional `intent:` block.
+
+    Nested in YAML because it is a coherent subject the reader can skip
+    entirely, flat on the dataclass because everything downstream wants one
+    field rather than a dict lookup with a default.
+    """
+    low = lambda xs: [str(x).lower().strip() for x in (xs or []) if str(x).strip()]
+    return {
+        "subreddits": [str(s).strip().lstrip("r/") for s in (b.get("subreddits") or [])],
+        "reddit_queries": list(b.get("reddit_queries") or []),
+        "job_queries": list(b.get("job_queries") or []),
+        "intent_phrases": low(b.get("phrases")),
+        "buying_phrases": low(b.get("buying_phrases")),
+        "intent_exclude": low(b.get("exclude")),
+    }
 
 
 def available() -> list[str]:

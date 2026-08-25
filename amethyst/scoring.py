@@ -1,4 +1,4 @@
-"""Skymi fit score.
+"""Fit score.
 
 The weights come from the brief. The judgement the brief asks for — "do not
 blindly apply the numbers" — is in the qualifiers below: rules that catch the

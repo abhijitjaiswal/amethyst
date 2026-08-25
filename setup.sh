@@ -78,7 +78,7 @@ say "Ready"
 cat <<'TXT'
   Try the worked example:
 
-      ./.venv/bin/python -m src.main run --icp travel-advisors --locale us --count 40
+      ./.venv/bin/amethyst run --icp travel-advisors --locale us --count 40
 
   Or target your own market — write an ICP with your agent:
 

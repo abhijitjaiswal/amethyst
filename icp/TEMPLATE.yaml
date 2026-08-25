@@ -2,7 +2,7 @@
 #
 # Copy this file, fill it in, and the whole pipeline retargets:
 #
-#     python -m src.main run --icp icp/your-file.yaml --locale us
+#     amethyst run --icp icp/your-file.yaml --locale us
 #
 # You can fill it in by hand, or hand this file plus prompts/make_icp.md to a
 # coding agent (Claude Code, Cursor, Codex) and let it draft one. There is no
@@ -171,3 +171,59 @@ pitch:
   offer: >
     The ask. Make it small and easy to decline; a cold email that demands a
     meeting gets deleted, one that offers something free and specific gets read.
+
+# ---------------------------------------------------------------- intent
+# OPTIONAL. Capability (everything above) asks "could they buy this".
+# Intent asks "are they asking for it RIGHT NOW" — worth far more per lead,
+# and worthless three weeks later.
+#
+# This is a BRIDGE, not a channel. A hit is only pursued when the poster can
+# be resolved to a real company with a website, which then goes through the
+# ordinary crawl → extract → score → draft path and is contacted at the
+# address that business published. Nothing here ever posts, comments or DMs:
+# automated outreach on Reddit violates its terms and can get your domain
+# blacklisted sitewide.
+#
+#   amethyst intent --icp <name> --source all --window week
+#
+intent:
+  # Where to listen. Pick subreddits where your BUYER complains, not where
+  # your peers hang out — r/marketing is full of other agencies.
+  subreddits: [smallbusiness, Entrepreneur]
+
+  # Optional: explicit search queries. Defaults to `phrases` if omitted.
+  reddit_queries:
+    - "looking for a dentist marketing agency"
+
+  # Job postings are usually the STRONGER signal: a company hiring for the
+  # role your product serves has approved budget, and a careers page lives on
+  # the company's own domain — so it resolves without guessing.
+  job_queries:
+    - '"practice manager" hiring dental clinic Texas careers'
+
+  # Someone ASKING. Multi-word phrases match plainly; single words match on a
+  # word boundary.
+  phrases:
+    - looking for
+    - recommendations for
+    - "any agency that"
+    - "need help with"
+    - "we are hiring"
+
+  # Evidence a budget exists. Worth 20 points on its own.
+  buying_phrases:
+    - budget
+    - "dm me"
+    - retainer
+    - "send your portfolio"
+    - "this quarter"
+
+  # The WRONG SIDE of the table. "I run an agency, AMA" is a competitor, not
+  # a lead — the same idiom as `disqualify` above.
+  exclude:
+    - "i run an agency"
+    - "we are an agency"
+    - "hiring freelancers"
+    - "looking for a job"
+    - "fresher"
+    - "internship"

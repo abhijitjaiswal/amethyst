@@ -55,9 +55,9 @@ def _pitch(key: str, fallback: str = "") -> str:
     return fallback
 
 
-GIF_URL = os.getenv("AMETHYST_GIF_URL", "https://skymi.app/g/maldives-speedboat.gif")
+GIF_URL = os.getenv("AMETHYST_GIF_URL", "")
 GIF_ALT = "A traveller's itinerary drawn across a map, with their own photos"
-INSTAGRAM = os.getenv("AMETHYST_INSTAGRAM", "https://instagram.com/skymi.app")
+INSTAGRAM = os.getenv("AMETHYST_INSTAGRAM", "")
 # Identity now lives in the ICP's `sender` block, with the environment kept as
 # an override for a one-off run. A profile is a product, and who signs its mail
 # is part of that — keeping it in the environment meant every ICP shared one
