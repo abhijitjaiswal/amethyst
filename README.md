@@ -94,6 +94,28 @@ python3 -m venv .venv
 That is the whole install. No API keys, no `.env` required, no services to
 provision.
 
+**It is also a library.** `amethyst` is a real package, so another project can
+use it as a research engine rather than forking it:
+
+```bash
+pip install -e ../amethyst
+```
+```python
+from amethyst import icp, extraction, research
+from amethyst.extraction import is_wrong_door
+
+profile = icp.load("icp/dental-practices.yaml")
+extraction.use_icp(profile)          # stateful — set before extracting
+extraction.set_locale("us")
+facts = extraction.get_backend("heuristic").extract(
+    research.research_site("example.com"))
+```
+
+Those two `use_*` calls are not optional. The modules hold a module-level
+profile, and a caller that forgets them gets the defaults — which is how an
+Indian marketing agency once came back with `country = "United States"` and a
+capability of `custom_itineraries`.
+
 > **`requirements.txt` is the ~40 MB core** — `ddgs`, `httpx`, `beautifulsoup4`,
 > `pyyaml` — which is everything the default pipeline runs on.
 >
@@ -277,6 +299,56 @@ worked examples in unrelated industries.
 
 Your own profiles stay out of git — `.gitignore` tracks only the examples, so
 a new profile is private by default rather than private only if you remember.
+
+---
+
+## Intent — finding people who are ASKING
+
+Everything above finds businesses that FIT. Intent finds ones that are asking
+right now, which is worth far more per lead and worthless three weeks later.
+
+```bash
+amethyst intent --icp <name> --source all --window week
+```
+
+Two sources, and the second is usually the better one:
+
+- **Job postings.** A company hiring for the role your product serves has
+  approved budget and a named manager, and a careers page sits on the
+  employer's own domain — so it resolves to a real business with no guessing.
+- **Reddit**, as **search-index metadata only**. Measured, not assumed: the
+  JSON API returns 403, `www.reddit.com` serves an 8.4 KB bot-challenge shell,
+  `old.reddit.com` redirects to a login wall, and robots.txt is
+  `User-agent: * / Disallow: /` for every crawler. So pages are never fetched;
+  titles and snippets from search engines are. A title often carries the whole
+  signal — `looking_for_contractors` needs no body text.
+
+**It is a bridge, not a channel.** A hit is only pursued when the poster
+resolves to a company with a website, which then goes through the ordinary
+crawl and is contacted at the address that business published. Nothing here
+posts, comments or DMs: automated outreach on Reddit violates its terms and
+can get your domain blacklisted sitewide.
+
+Scoring is multiplicative on purpose — recency and crowding gate each other:
+
+| | |
+|---|---|
+| live, unanswered, budget mentioned | **85** |
+| job posting on the employer's own careers page | 65 |
+| live but 45 replies already | 26 |
+| three weeks old, otherwise perfect | 13 |
+| competitor, job seeker, or a 3-day-old account | 0 |
+
+Results land in `intent.csv`, freshest first, **including the ones that go no
+further** — a post that cannot be resolved to a company is still worth a
+human's eyes. Anything above the bar is queued into `candidates.json` as an
+ordinary lead.
+
+**No configuration needed.** Buying language ("looking for", "can anyone
+recommend") is product-independent and ships as a default; the topic comes
+from your ICP's existing `relevance` list; subreddits default per locale. The
+optional `intent:` block in the ICP is tuning, not a prerequisite — requiring
+one would have made the feature unreachable for every profile already written.
 
 ---
 
