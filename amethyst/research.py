@@ -37,6 +37,32 @@ SITES = CACHE / "sites"
 for _d in (PAGES, SITES):
     _d.mkdir(parents=True, exist_ok=True)
 
+# The paths this process will probe. Defaults to the full historical list, so
+# amethyst standalone is unchanged; a caller with an ICP narrows it.
+_paths: list[str] = list(CANDIDATE_PATHS)
+
+
+def set_candidate_paths(paths) -> None:
+    """Narrow (or widen) the paths probed per site.
+
+    Every entry costs per_host_delay seconds AND one request to a stranger's
+    server, so probing /destination-weddings on a B2B consultancy is both slow
+    and impolite. A profile that knows its vertical should say so.
+
+    The home page is always kept: it is the one page that must be fetched.
+    """
+    global _paths
+    wanted = [p for p in dict.fromkeys(paths or []) if isinstance(p, str)]
+    if "" not in wanted:
+        wanted.insert(0, "")
+    _paths = wanted
+    log.info("research: probing %d candidate paths", len(_paths))
+
+
+def candidate_paths() -> list[str]:
+    return list(_paths)
+
+
 _last_hit: dict[str, float] = {}
 _robots: dict[str, robotparser.RobotFileParser | None] = {}
 
@@ -232,7 +258,7 @@ def research_site(domain: str, use_cache: bool = True) -> SiteResearch:
 
             # links the site itself offers, preferred over guessed paths
             wanted = _links_worth_reading(home.html, site.home_url)
-            guessed = [urljoin(site.home_url, p) for p in CANDIDATE_PATHS if p]
+            guessed = [urljoin(site.home_url, p) for p in _paths if p]
             seen = {home.url.rstrip("/")}
             for u in list(wanted) + guessed:
                 if len(site.pages) >= MAX_PAGES_PER_SITE:

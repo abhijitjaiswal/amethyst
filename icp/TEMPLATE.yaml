@@ -227,3 +227,14 @@ intent:
     - "looking for a job"
     - "fresher"
     - "internship"
+
+# ---------------------------------------------------- who the email is FROM
+# bezel refuses to invent your identity, so an unset field becomes a visible
+# placeholder rather than a plausible guess. Fill these before drafting.
+#
+# sender:
+#   name: Abhijit Jaiswal
+#   title: Founder            # signed under the name; a bare name says nothing
+#                             # about why you are worth replying to
+#   company: NoahAIC
+#   address: "..."            # required for CAN-SPAM; optional elsewhere

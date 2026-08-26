@@ -204,12 +204,39 @@ TRAVEL_RELEVANCE_WORDS = [
     "escape", "excursion", "jetset", "globe", "nomad", "sojourn",
 ]
 
-CANDIDATE_PATHS = [
-    "", "about", "about-us", "our-story", "contact", "contact-us",
-    "team", "our-team", "meet-the-team", "advisors", "our-advisors",
-    "honeymoon", "honeymoons", "weddings", "destination-weddings",
-    "luxury-travel", "group-travel", "custom-travel", "services",
+# Paths worth trying on any business site, in yield order. Measured over 436
+# crawled sites: home 399, about 144, contact 132, about-us 117, contact-us
+# 105, services 79, and everything below that in single digits.
+#
+# ORDER IS LOAD-BearING because the crawl stops at MAX_PAGES_PER_SITE, so a
+# rich site exits before it reaches the tail. It is the SPARSE sites that pay
+# for every entry here — at per_host_delay each, a path that cannot exist costs
+# 1.5s and one pointless request to somebody else's server.
+GENERIC_PATHS = [
+    "", "about", "about-us", "contact", "contact-us", "services",
+    "our-story", "team", "our-team", "meet-the-team",
 ]
+
+# Vertical-specific paths, NOT probed by default. These were in the generic
+# list, which meant every B2B agency, SaaS company and consultancy was asked
+# for /honeymoons and /destination-weddings — 7 paths that can never exist for
+# them, 10.5s of pacing and 7 wasted requests per sparse site. Across 436 sites
+# they produced 45 pages in total, all of them on travel businesses.
+#
+# An ICP that wants them asks for them (see set_candidate_paths).
+# "advisors" is here rather than in the generic list because a travel ADVISOR
+# is a vertical role; across 436 sites it produced 4 pages and our-advisors
+# none. Keeping it in this list is what makes the default below genuinely
+# lossless — an earlier draft dropped both and still claimed otherwise.
+TRAVEL_PATHS = [
+    "advisors", "our-advisors",
+    "honeymoon", "honeymoons", "weddings", "destination-weddings",
+    "luxury-travel", "group-travel", "custom-travel",
+]
+
+# The default keeps every path the previous version probed, so amethyst on its
+# own behaves exactly as before and no existing travel run regresses.
+CANDIDATE_PATHS = GENERIC_PATHS + TRAVEL_PATHS
 
 
 @dataclass
